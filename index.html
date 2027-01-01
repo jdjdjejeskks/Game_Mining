@@ -5,1341 +5,920 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Mining Simulator</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
       --bg: #0b0e14;
-      --card: #131822;
-      --card-2: #19202e;
+      --card: #131823;
+      --card-2: #1a2130;
       --border: #252f42;
       --green: #00e676;
-      --green-dim: rgba(0, 230, 118, 0.14);
       --purple: #7c4dff;
-      --purple-dim: rgba(124, 77, 255, 0.16);
-      --red: #ff1744;
-      --red-dim: rgba(255, 23, 68, 0.16);
-      --amber: #ffb300;
-      --amber-dim: rgba(255, 179, 0, 0.16);
-      --text: #f1f5f9;
+      --red: #ff3d57;
+      --gold: #ffd740;
+      --text: #f0f4f8;
       --muted: #8b9bb4;
     }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-
-    body {
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Inter, sans-serif;
-      padding: 12px 12px 36px;
-      max-width: 520px;
-      margin: 0 auto;
-      user-select: none;
-    }
-
-    .panel {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 12px;
-    }
-
-    .top-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-
-    .online-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      background: rgba(255, 23, 68, 0.12);
-      border: 1px solid rgba(255, 23, 68, 0.3);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #ff8a80;
-    }
-
-    .dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: var(--red);
-      box-shadow: 0 0 8px var(--red);
-      animation: pulse 1.4s infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.8); }
-    }
-
-    .badges-right {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-    }
-
-    .badge-dev {
-      background: var(--red-dim);
-      border: 1px solid rgba(255, 23, 68, 0.4);
-      color: #ff5252;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 4px 9px;
-      border-radius: 8px;
-      letter-spacing: 0.5px;
-    }
-
-    .badge-vip {
-      background: var(--amber-dim);
-      border: 1px solid rgba(255, 179, 0, 0.45);
-      color: #ffd54f;
-      font-size: 11px;
-      font-weight: 800;
-      padding: 4px 9px;
-      border-radius: 8px;
-    }
-
-    .balance {
-      font-size: 28px;
-      font-weight: 800;
-      color: var(--green);
-      letter-spacing: -0.5px;
-      word-break: break-word;
-      line-height: 1.15;
-    }
-
-    .sub-stats {
-      font-size: 13px;
-      color: var(--muted);
-      margin-top: 4px;
-      margin-bottom: 12px;
-    }
-
-    .meters {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .meter-box {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 9px 10px;
-    }
-
-    .meter-head {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 6px;
-      gap: 4px;
-    }
-
-    .meter-val {
-      color: var(--text);
-      font-weight: 700;
-      text-align: right;
-    }
-
-    .bar-bg {
-      height: 6px;
-      background: #0b0e14;
-      border-radius: 999px;
-      overflow: hidden;
-    }
-
-    .bar-fill {
-      height: 100%;
-      background: var(--green);
-      border-radius: 999px;
-      transition: width 0.25s ease, background 0.25s ease;
-    }
-
-    .bar-fill.danger {
-      background: var(--red);
-    }
-
-    .warn-banner {
-      background: var(--red-dim);
-      border: 1px solid rgba(255, 23, 68, 0.45);
-      color: #ff8a80;
-      padding: 9px 12px;
-      border-radius: 12px;
-      font-size: 12px;
-      margin-top: 10px;
-      display: none;
-    }
-
-    .dev-panel {
-      border: 1px dashed rgba(124, 77, 255, 0.55);
-      background: rgba(124, 77, 255, 0.06);
-      border-radius: 16px;
-      padding: 12px;
-      margin-bottom: 12px;
-    }
-
-    .dev-title {
-      font-size: 12px;
-      font-weight: 700;
-      color: #b388ff;
-      margin-bottom: 9px;
-    }
-
-    .dev-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 7px;
-    }
-
-    .dev-grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 7px;
-      margin-top: 7px;
-    }
-
-    .tabs {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
-      margin-bottom: 12px;
-    }
-
-    .tab-btn {
-      background: var(--card);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      border-radius: 12px;
-      padding: 9px 4px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      text-align: center;
-    }
-
-    .tab-btn.active {
-      background: var(--green-dim);
-      border-color: var(--green);
-      color: var(--text);
-    }
-
-    .gpu-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 13px;
-      margin-bottom: 10px;
-    }
-
-    .gpu-card.dead {
-      border-color: rgba(255, 23, 68, 0.5);
-      background: rgba(255, 23, 68, 0.05);
-    }
-
-    .gpu-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-
-    .gpu-name {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--text);
-    }
-
-    .tag-row {
-      display: flex;
-      gap: 5px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .tag {
-      font-size: 10px;
-      font-weight: 800;
-      padding: 3px 7px;
-      border-radius: 6px;
-      text-transform: uppercase;
-    }
-
-    .tag-new { background: var(--green-dim); color: var(--green); }
-    .tag-used { background: var(--amber-dim); color: var(--amber); }
-    .tag-oc { background: var(--purple-dim); color: #b388ff; }
-    .tag-dead { background: var(--red-dim); color: #ff5252; }
-
-    .gpu-stats {
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 11px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-    }
-
-    .btn-row {
-      display: grid;
-      grid-template-columns: 1.25fr 1fr;
-      gap: 8px;
-    }
-
-    .btn {
-      border: none;
-      border-radius: 12px;
-      padding: 11px 10px;
-      font-size: 12px;
-      font-weight: 800;
-      cursor: pointer;
-      color: #fff;
-      text-align: center;
-      transition: transform 0.1s ease, opacity 0.15s ease;
-    }
-
-    .btn:active { transform: scale(0.97); }
-    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background: var(--bg); color: var(--text); padding: 12px 12px 32px; max-width: 480px; margin: 0 auto; }
+    .top-box { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+    .top-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .online-pill { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,61,87,0.12); border: 1px solid rgba(255,61,87,0.3); color: #ff8a9b; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); animation: pulse 1.4s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+    .badges { display: flex; gap: 6px; }
+    .badge { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 8px; }
+    .badge-vip { background: rgba(255,215,64,0.15); color: var(--gold); border: 1px solid rgba(255,215,64,0.4); }
+    .badge-dev { background: rgba(255,61,87,0.15); color: var(--red); border: 1px solid rgba(255,61,87,0.4); }
+    .balance { font-size: 28px; font-weight: 800; color: var(--green); letter-spacing: -0.5px; word-break: break-all; }
+    .sub-stat { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .meters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .meter { background: var(--card-2); border-radius: 10px; padding: 8px 10px; }
+    .meter-head { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+    .bar { height: 6px; background: #0b0e14; border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.25s; }
+    .dev-box { background: rgba(124,77,255,0.08); border: 1px dashed var(--purple); border-radius: 14px; padding: 10px; margin-bottom: 12px; }
+    .dev-title { font-size: 12px; color: #b39ddb; font-weight: 700; margin-bottom: 8px; }
+    .dev-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+    .tab { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 9px 4px; border-radius: 12px; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center; }
+    .tab.active { background: rgba(0,230,118,0.12); border-color: var(--green); color: var(--green); }
+    .item-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+    .item-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .item-title { font-size: 15px; font-weight: 700; }
+    .tag { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 6px; text-transform: uppercase; }
+    .tag-new { background: rgba(0,230,118,0.15); color: var(--green); }
+    .tag-used { background: rgba(255,152,0,0.15); color: #ffb74d; }
+    .tag-oc { background: rgba(124,77,255,0.2); color: #b388ff; }
+    .tag-dead { background: rgba(255,61,87,0.2); color: var(--red); }
+    .item-meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.4; }
+    .btn-row { display: flex; gap: 8px; }
+    button { border: none; border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700; cursor: pointer; color: #fff; background: var(--card-2); transition: opacity 0.15s; flex: 1; }
+    button:active { opacity: 0.75; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-green { background: var(--green); color: #062112; }
     .btn-purple { background: var(--purple); }
-    .btn-green { background: #00c853; color: #04130a; }
-    .btn-amber { background: var(--amber); color: #1a1200; }
     .btn-red { background: var(--red); }
-    .btn-dark { background: var(--card-2); border: 1px solid var(--border); color: var(--text); }
-
-    .section-title {
-      font-size: 12px;
-      font-weight: 800;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      margin: 12px 2px 8px;
-    }
-
-    .empty-box {
-      text-align: center;
-      padding: 28px 16px;
-    }
-
-    .footer-id {
-      text-align: center;
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 14px;
-    }
-
-    /* Modals */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(5, 8, 13, 0.82);
-      display: none;
-      justify-content: center;
-      align-items: center;
-      padding: 16px;
-      z-index: 100;
-    }
-
-    .modal-backdrop.open { display: flex; }
-
-    .modal {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 18px;
-      width: 100%;
-      max-width: 380px;
-      text-align: center;
-    }
-
-    .modal h3 {
-      font-size: 18px;
-      margin-bottom: 6px;
-    }
-
-    .modal p {
-      font-size: 13px;
-      color: var(--muted);
-      margin-bottom: 14px;
-      line-height: 1.4;
-    }
-
-    .wheel-wrap {
-      position: relative;
-      width: 170px;
-      height: 170px;
-      margin: 10px auto 14px;
-    }
-
-    .wheel-pointer {
-      position: absolute;
-      top: -10px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 0;
-      height: 0;
-      border-left: 10px solid transparent;
-      border-right: 10px solid transparent;
-      border-top: 16px solid #ffffff;
-      z-index: 5;
-    }
-
-    .wheel-disk {
-      width: 100%;
-      height: 100%;
-      border-radius: 50%;
-      border: 4px solid var(--border);
-      transition: transform 2.2s cubic-bezier(0.15, 0.85, 0.25, 1);
-    }
-
-    .bet-controls {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 8px 10px;
-      margin-bottom: 12px;
-      gap: 6px;
-    }
-
-    .toast {
-      position: fixed;
-      bottom: 18px;
-      left: 50%;
-      transform: translateX(-50%);
-      background: #1e2636;
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 10px 16px;
-      border-radius: 12px;
-      font-size: 13px;
-      font-weight: 600;
-      z-index: 200;
-      display: none;
-      max-width: 90%;
-      text-align: center;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-    }
+    .btn-gold { background: var(--gold); color: #241a00; }
+    .input-row { display: flex; gap: 8px; margin-top: 8px; }
+    input[type="text"], input[type="number"] { flex: 1; background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 10px; border-radius: 10px; font-size: 13px; outline: none; }
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.78); display: none; justify-content: center; align-items: center; padding: 16px; z-index: 50; }
+    .modal-bg.open { display: flex; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 16px; width: 100%; max-width: 420px; max-height: 85vh; overflow-y: auto; }
+    .modal-title { font-size: 17px; font-weight: 800; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    .wheel-wrap { position: relative; width: 170px; height: 170px; margin: 12px auto; }
+    .wheel { width: 100%; height: 100%; border-radius: 50%; border: 4px solid var(--border); transition: transform 2.2s cubic-bezier(0.15, 0.85, 0.25, 1); }
+    .pointer { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 9px solid transparent; border-right: 9px solid transparent; border-top: 16px solid #fff; z-index: 2; }
+    .slot-box { background: var(--card-2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+    .footer-id { text-align: center; font-size: 11px; color: var(--muted); margin-top: 16px; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1f293d; border: 1px solid var(--border); color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; z-index: 99; display: none; text-align: center; max-width: 90%; }
   </style>
 </head>
 <body>
-
-  <div class="panel">
+  <div class="top-box">
     <div class="top-row">
-      <div class="online-pill">
-        <span class="dot"></span>
-        <span id="onlineText">1 онлайн</span>
-      </div>
-      <div class="badges-right">
-        <span id="vipBadge" class="badge-vip" style="display:none;">VIP x2 ОФЛАЙН</span>
-        <span id="devBadge" class="badge-dev" style="display:none;">DEV MODE</span>
+      <div class="online-pill"><span class="dot"></span><span id="onlineTxt">1 онлайн</span></div>
+      <div class="badges">
+        <span class="badge badge-vip" id="vipBadge" style="display:none">VIP x2 ОФЛАЙН</span>
+        <span class="badge badge-dev" id="devBadge" style="display:none">DEV MODE</span>
       </div>
     </div>
-
-    <div class="balance" id="balanceText">500 ₽</div>
-    <div class="sub-stats" id="incomeText">Доход: +0 ₽/сек • Карт: 0</div>
-
+    <div class="balance" id="balTxt">500 ₽</div>
+    <div class="sub-stat" id="subStat">Доход: +0 ₽/сек • В стойках: 0 шт.</div>
     <div class="meters">
-      <div class="meter-box">
-        <div class="meter-head">
-          <span>⚡ Проводка</span>
-          <span class="meter-val" id="powerText">0 / 600 Вт</span>
-        </div>
-        <div class="bar-bg"><div class="bar-fill" id="powerBar" style="width:0%"></div></div>
+      <div class="meter">
+        <div class="meter-head"><span>⚡ Проводка</span><span id="pwrTxt">0 / 600 Вт</span></div>
+        <div class="bar"><div class="bar-fill" id="pwrBar" style="width:0%;background:var(--green)"></div></div>
       </div>
-      <div class="meter-box">
-        <div class="meter-head">
-          <span>❄️ Охлаждение</span>
-          <span class="meter-val" id="coolText">0 / 500 Вт</span>
-        </div>
-        <div class="bar-bg"><div class="bar-fill" id="coolBar" style="width:0%"></div></div>
+      <div class="meter">
+        <div class="meter-head"><span>❄️ Охлаждение</span><span id="coolTxt">0 / 500 Вт</span></div>
+        <div class="bar"><div class="bar-fill" id="coolBar" style="width:0%;background:#38bdf8"></div></div>
       </div>
-    </div>
-
-    <div class="warn-banner" id="overloadWarn">
-      ⚠️ Перегруз сети или охлаждения! Соседи могут вызвать проверку органов.
     </div>
   </div>
 
-  <!-- Панель разработчика -->
-  <div class="dev-panel" id="devPanel" style="display:none;">
-    <div class="dev-title">🛠 Панель разработчика (отдельный сейв для вашего ID)</div>
+  <div class="dev-box" id="devBox" style="display:none">
+    <div class="dev-title">🛠 Панель разработчика</div>
     <div class="dev-grid">
-      <button type="button" class="btn btn-purple" onclick="devAddMoney()">+1 млрд ₽</button>
-      <button type="button" class="btn btn-dark" onclick="devReset()">Сброс на 500 ₽</button>
-      <button type="button" class="btn btn-red" onclick="triggerRaid(true)">Тест облавы</button>
-    </div>
-    <div class="dev-grid-2">
-      <button type="button" class="btn btn-amber" onclick="devGiveGodGpu()">👑 NTX 6000 | +999</button>
-      <button type="button" class="btn btn-dark" id="devVipBtn" onclick="devToggleVip()">VIP: ВКЛ</button>
+      <button type="button" class="btn-purple" onclick="devAddMoney()">+1 млрд ₽</button>
+      <button type="button" class="btn-gold" onclick="devGive6000()">👑 NTX 6000 | +999</button>
+      <button type="button" class="btn-green" onclick="openPromoGen()">🎟 VIP-код по ID</button>
+      <button type="button" onclick="devToggleVip()" id="devVipBtn">VIP: ВЫКЛ</button>
+      <button type="button" class="btn-red" onclick="triggerRaid()">Тест облавы</button>
+      <button type="button" onclick="devReset()">Сброс на 500 ₽</button>
     </div>
   </div>
 
-  <!-- Вкладки -->
   <div class="tabs">
-    <button type="button" class="tab-btn active" id="tab-farm" onclick="setTab('farm')">🖥 Ферма</button>
-    <button type="button" class="tab-btn" id="tab-shop" onclick="setTab('shop')">🛒 Магазин</button>
-    <button type="button" class="tab-btn" id="tab-used" onclick="setTab('used')">🏚 Б/У Рынок</button>
-    <button type="button" class="tab-btn" id="tab-grid" onclick="setTab('grid')">⚡ Щиток</button>
+    <div class="tab active" onclick="setTab('farm', this)">🖥 Ферма</div>
+    <div class="tab" onclick="setTab('inv', this)">📦 Склад</div>
+    <div class="tab" onclick="setTab('shop', this)">🛒 Магазин</div>
+    <div class="tab" onclick="setTab('power', this)">⚡ Щиток</div>
   </div>
 
-  <div id="contentArea"></div>
-
-  <div class="footer-id" id="footerId">Загрузка профиля...</div>
-
-  <!-- Модалка Колеса Разгона -->
-  <div class="modal-backdrop" id="ocModal">
-    <div class="modal">
-      <h3 id="ocTitle">Колесо разгона</h3>
-      <p id="ocDesc">Увеличь ставку, чтобы расширить зелёный сектор шанса.</p>
-
-      <div class="wheel-wrap">
-        <div class="wheel-pointer"></div>
-        <div class="wheel-disk" id="wheelDisk"></div>
-      </div>
-
-      <div style="font-size:14px; font-weight:800; margin-bottom:10px;" id="ocChanceLabel">Шанс успеха: 15%</div>
-
-      <div class="bet-controls">
-        <button type="button" class="btn btn-dark" style="padding:8px 12px;" onclick="changeBet(-1)">−</button>
-        <div style="font-size:13px; font-weight:800;" id="ocBetLabel">Ставка: 100 ₽</div>
-        <button type="button" class="btn btn-dark" style="padding:8px 12px;" onclick="changeBet(1)">+</button>
-      </div>
-
-      <div class="btn-row">
-        <button type="button" class="btn btn-purple" id="spinBtn" onclick="spinOverclock()">Крутить</button>
-        <button type="button" class="btn btn-dark" onclick="closeOcModal()">Закрыть</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Модалка Офлайн-дохода -->
-  <div class="modal-backdrop" id="offlineModal">
-    <div class="modal">
-      <h3>💤 Офлайн-майнинг</h3>
-      <p id="offlineText">Пока вас не было, ферма добывала средства.</p>
-      <div style="font-size:24px; font-weight:800; color:var(--green); margin-bottom:14px;" id="offlineAmount">+0 ₽</div>
-      <button type="button" class="btn btn-green" style="width:100%;" onclick="claimOffline()">Забрать прибыль</button>
-    </div>
-  </div>
-
-  <!-- Модалка Облава органов -->
-  <div class="modal-backdrop" id="raidModal">
-    <div class="modal">
-      <h3 style="color:var(--red);">🚨 Проверка органов!</h3>
-      <p id="raidDesc">Соседи пожаловались на гул и скачки напряжения в подъезде.</p>
-      <button type="button" class="btn btn-red" style="width:100%;" id="raidPayBtn" onclick="payRaid()">Откупиться (5 000 ₽)</button>
-    </div>
-  </div>
-
-  <!-- Модалка Подтверждения продажи -->
-  <div class="modal-backdrop" id="sellModal">
-    <div class="modal">
-      <h3>Продать видеокарту?</h3>
-      <p id="sellDesc">Вы действительно хотите продать карту?</p>
-      <div class="btn-row">
-        <button type="button" class="btn btn-red" onclick="confirmSell()">Продать</button>
-        <button type="button" class="btn btn-dark" onclick="closeSellModal()">Отмена</button>
-      </div>
-    </div>
-  </div>
-
+  <div id="content"></div>
+  <div class="footer-id" id="footerId"></div>
   <div class="toast" id="toast"></div>
 
+  <!-- Модалка стойки -->
+  <div class="modal-bg" id="rackModal">
+    <div class="modal">
+      <div class="modal-title">
+        <span id="rackModalTitle">Стойка</span>
+        <button type="button" style="flex:0;padding:4px 10px" onclick="closeModal('rackModal')">✕</button>
+      </div>
+      <div class="item-meta" id="rackModalSub"></div>
+      <div id="rackSlotsList"></div>
+    </div>
+  </div>
+
+  <!-- Модалка выбора карты со склада -->
+  <div class="modal-bg" id="pickModal">
+    <div class="modal">
+      <div class="modal-title">
+        <span>Выбери карту со склада</span>
+        <button type="button" style="flex:0;padding:4px 10px" onclick="closeModal('pickModal')">✕</button>
+      </div>
+      <div id="pickList"></div>
+    </div>
+  </div>
+
+  <!-- Модалка колеса разгона -->
+  <div class="modal-bg" id="ocModal">
+    <div class="modal">
+      <div class="modal-title">
+        <span id="ocTitle">Разгон</span>
+        <button type="button" style="flex:0;padding:4px 10px" onclick="closeModal('ocModal')">✕</button>
+      </div>
+      <div class="item-meta" id="ocInfo"></div>
+      <div class="wheel-wrap">
+        <div class="pointer"></div>
+        <div class="wheel" id="wheelEl"></div>
+      </div>
+      <div style="text-align:center;font-weight:700;margin-bottom:8px" id="ocChanceTxt">Шанс: 50%</div>
+      <input type="range" id="ocSlider" min="1" max="10" value="3" style="width:100%;margin-bottom:8px" oninput="updateOcUi()" />
+      <div style="text-align:center;font-size:13px;margin-bottom:12px" id="ocBetTxt">Ставка: 100 ₽</div>
+      <button type="button" class="btn-purple" id="spinBtn" style="width:100%" onclick="spinWheel()">Крутить колесо</button>
+    </div>
+  </div>
+
+  <!-- Модалка офлайн-дохода -->
+  <div class="modal-bg" id="offlineModal">
+    <div class="modal" style="text-align:center">
+      <div class="modal-title" style="justify-content:center">💤 Офлайн-майнинг</div>
+      <div class="item-meta" id="offlineTxt"></div>
+      <div class="balance" style="font-size:24px;margin:12px 0" id="offlineEarn">+0 ₽</div>
+      <button type="button" class="btn-green" style="width:100%" onclick="claimOffline()">Забрать прибыль</button>
+    </div>
+  </div>
+
+  <!-- Модалка генератора промокода -->
+  <div class="modal-bg" id="promoModal">
+    <div class="modal">
+      <div class="modal-title">
+        <span>🎟 Персональный VIP-код</span>
+        <button type="button" style="flex:0;padding:4px 10px" onclick="closeModal('promoModal')">✕</button>
+      </div>
+      <div class="item-meta">Введи Telegram ID игрока (или оставь пустым для любого аккаунта):</div>
+      <input type="text" id="targetIdInput" placeholder="Например: 6791433930" style="width:100%;margin-bottom:8px" />
+      <button type="button" class="btn-green" style="width:100%" onclick="generateVipCode()">Сгенерировать код</button>
+      <div id="genCodeBox" style="margin-top:10px;font-weight:800;text-align:center;color:var(--gold);user-select:all"></div>
+    </div>
+  </div>
+
   <script>
-    const DEV_TELEGRAM_IDS = [6296129747];
-
     const tg = window.Telegram?.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-      if (tg.setHeaderColor) tg.setHeaderColor('#0b0e14');
-      if (tg.setBackgroundColor) tg.setBackgroundColor('#0b0e14');
-    }
+    if (tg) { tg.ready(); tg.expand(); }
 
-    const userId = tg?.initDataUnsafe?.user?.id || 0;
-    const isDev = DEV_TELEGRAM_IDS.includes(userId);
-    const SAVE_KEY = `mining_tycoon_v2_${userId}`;
+    const DEV_IDS = [6296129747];
+    const VIP_IDS = [];
+    const SECRET_SALT = "M1N1NG_2027_KEY";
 
-    const SHOP_GPUS = [
-      { id: 'ktx1660', name: 'KTX 1660 Super', price: 1200, income: 14, power: 125 },
-      { id: 'ntx3060', name: 'NTX 3060 12GB', price: 4500, income: 55, power: 170 },
-      { id: 'rz6700', name: 'RZ 6700 XT', price: 11000, income: 140, power: 230 },
-      { id: 'ntx4070', name: 'NTX 4070 Super', price: 28000, income: 380, power: 220 },
-      { id: 'ntx5060ti', name: 'NTX 5060 Ti 16GB', price: 55000, income: 820, power: 200 },
-      { id: 'rz7900', name: 'RZ 7900 XTX', price: 95000, income: 1500, power: 355 },
-      { id: 'ntx5090', name: 'NTX 5090 32GB', price: 150000, income: 2500, power: 575 }
+    const user = tg?.initDataUnsafe?.user;
+    const uid = user?.id || 0;
+    const isDev = DEV_IDS.includes(uid);
+    const SAVE_KEY = "mining_s2_v1_" + uid;
+
+    const RACK_TYPES = [
+      { id: "wood", name: "Деревянный каркас", slots: 4, price: 400 },
+      { id: "alu", name: "Алюминиевый риг", slots: 8, price: 3500 },
+      { id: "steel", name: "Металлическая стойка", slots: 16, price: 25000 },
+      { id: "server", name: "Серверный шкаф", slots: 32, price: 180000 }
+    ];
+
+    const NEW_GPUS = [
+      { id: "ktx1660", name: "KTX 1660 Super", price: 1200, income: 14, watts: 125 },
+      { id: "ntx3060", name: "NTX 3060 12GB", price: 4500, income: 55, watts: 170 },
+      { id: "rz6700", name: "RZ 6700 XT", price: 12000, income: 160, watts: 230 },
+      { id: "ntx4070", name: "NTX 4070 Super", price: 35000, income: 520, watts: 220 },
+      { id: "ntx5060", name: "NTX 5060 Ti", price: 65000, income: 1050, watts: 260 },
+      { id: "rz7900", name: "RZ 7900 XTX", price: 110000, income: 1850, watts: 355 },
+      { id: "ntx5090", name: "NTX 5090 32GB", price: 150000, income: 2500, watts: 575 }
     ];
 
     const USED_GPUS = [
-      { id: 'u_rz580', name: 'RZ 580 8GB (после майнинга)', price: 450, income: 11, power: 185, breakChance: 0.035 },
-      { id: 'u_ktx1080', name: 'KTX 1080 Ti (гретый чип)', price: 1600, income: 38, power: 250, breakChance: 0.045 },
-      { id: 'u_ntx3070', name: 'NTX 3070 (из-под школьника)', price: 4200, income: 95, power: 220, breakChance: 0.03 },
-      { id: 'u_ntx3090', name: 'NTX 3090 (без пломб)', price: 13500, income: 310, power: 350, breakChance: 0.05 }
+      { id: "u_rz580", name: "RZ 580 8GB (б/у)", price: 450, income: 11, watts: 185, risk: 0.035 },
+      { id: "u_ktx1080", name: "KTX 1080 Ti (б/у)", price: 1600, income: 34, watts: 250, risk: 0.045 },
+      { id: "u_ntx3080", name: "NTX 3080 (после майнинга)", price: 6500, income: 135, watts: 320, risk: 0.055 }
     ];
 
     const CPUS = [
-      { name: 'Базовая плата + Celeron', mult: 1.0, cost: 0 },
-      { name: 'Этел Core i5 + B660', mult: 1.15, cost: 3500 },
-      { name: 'Ройзен 5 5600 + B550', mult: 1.30, cost: 14000 },
-      { name: 'Этел Core i7 + Z790', mult: 1.42, cost: 48000 },
-      { name: 'Ройзен 7 7800X3D + серверная плата', mult: 1.55, cost: 140000 }
+      { name: "Офисный Этел Celeron", mult: 1.0, price: 0 },
+      { name: "Этел Core i5", mult: 1.15, price: 5000 },
+      { name: "Ройзен 5 5600X", mult: 1.30, price: 25000 },
+      { name: "Этел Core i7", mult: 1.42, price: 90000 },
+      { name: "Ройзен 7 7800X3D", mult: 1.55, price: 300000 }
     ];
 
     let state = {
-      balance: isDev ? 1000000000 : 500,
-      gpus: [],
-      powerLevel: 1,
-      coolLevel: 1,
-      cpuLevel: 0,
-      raidCount: 0,
-      vip: isDev ? true : false,
-      lastOnline: Date.now()
+      bal: isDev ? 1000000000 : 500,
+      vip: isDev || VIP_IDS.includes(uid),
+      pwrLvl: 1,
+      coolLvl: 1,
+      cpuLvl: 0,
+      raids: 0,
+      racks: [{ id: 1, typeId: "wood", cards: [] }],
+      inv: [],
+      usedCodes: [],
+      lastSeen: Date.now()
     };
 
-    let currentTab = 'farm';
-    let ocIndex = null;
-    let ocSteps = 1;
-    let isSpinning = false;
-    let wheelAngle = 0;
+    let currentTab = "farm";
+    let activeRackIdx = 0;
+    let ocTarget = null;
     let pendingOffline = 0;
-    let sellIndex = null;
+    let wheelAngle = 0;
+    let isSpinning = false;
 
     function fmt(n) {
-      if (!isFinite(n) || isNaN(n)) return '0';
-      if (Math.abs(n) >= 1e15) {
-        return n.toExponential(2).replace('+', '');
-      }
-      return Math.floor(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+      return Math.floor(n).toLocaleString("ru-RU");
     }
 
     function showToast(msg) {
-      const el = document.getElementById('toast');
-      el.textContent = msg;
-      el.style.display = 'block';
-      clearTimeout(el._t);
-      el._t = setTimeout(() => { el.style.display = 'none'; }, 2400);
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(t._tm);
+      t._tm = setTimeout(() => t.style.display = "none", 2600);
     }
 
-    function getPowerCap() {
-      return Math.round(600 * Math.pow(1.85, state.powerLevel - 1));
-    }
-
-    function getPowerCost() {
-      return Math.round(600 * Math.pow(2.15, state.powerLevel - 1));
-    }
-
-    function getCoolCap() {
-      return Math.round(500 * Math.pow(1.85, state.coolLevel - 1));
-    }
-
-    function getCoolCost() {
-      return Math.round(700 * Math.pow(2.15, state.coolLevel - 1));
-    }
-
-    function getCardIncome(g) {
-      if (g.dead) return 0;
-      const oc = g.overclock || 0;
-      if (g.isGodCard) {
-        return g.baseIncome * (1 + oc * 0.25);
-      }
-      return g.baseIncome * Math.pow(1.18, oc);
-    }
-
-    function getCardPower(g) {
-      if (g.dead) return 0;
-      const oc = g.overclock || 0;
-      if (g.isGodCard) {
-        return g.basePower;
-      }
-      return Math.round(g.basePower * Math.pow(1.10, oc));
-    }
-
-    function getCardSellPrice(g) {
-      const base = g.basePrice || 500;
-      const oc = g.overclock || 0;
-      if (g.isGodCard) return 500000000;
-      if (oc === 0) return Math.round(base * 0.5);
-      // Цена продажи растёт за каждый уровень разгона
-      return Math.round(base * 0.5 + base * 0.35 * oc * Math.pow(1.12, Math.min(oc, 40)));
-    }
-
-    function getTotalIncome() {
-      const mult = CPUS[state.cpuLevel]?.mult || 1.0;
-      let sum = 0;
-      for (const g of state.gpus) sum += getCardIncome(g);
-      return sum * mult;
-    }
-
-    function getTotalPower() {
-      let sum = 0;
-      for (const g of state.gpus) sum += getCardPower(g);
-      return sum;
-    }
-
-    function saveState() {
-      state.lastOnline = Date.now();
-      try {
-        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-      } catch (e) {}
-    }
-
-    function loadState() {
+    function loadGame() {
       try {
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
           state = Object.assign(state, parsed);
-          // Миграция старых названий и восстановление basePrice
-          state.gpus.forEach(g => {
-            g.name = g.name
-              .replace(/^RTX/, 'NTX')
-              .replace(/^GTX/, 'KTX')
-              .replace(/^RX/, 'RZ');
-            if (!g.basePrice) {
-              const found = [...SHOP_GPUS, ...USED_GPUS].find(x => g.name.startsWith(x.name.split(' (')[0]));
-              g.basePrice = found ? found.price : 1500;
+          if (!state.racks || !state.racks.length) {
+            state.racks = [{ id: Date.now(), typeId: "wood", cards: [] }];
+          }
+          if (!Array.isArray(state.inv)) state.inv = [];
+          if (!Array.isArray(state.usedCodes)) state.usedCodes = [];
+        } else {
+          // Миграция с 1-го сезона если была старая версия
+          const oldRaw = localStorage.getItem("mining_tycoon_v2_" + uid);
+          if (oldRaw) {
+            const old = JSON.parse(oldRaw);
+            state.bal = old.bal ?? state.bal;
+            state.vip = old.vip || state.vip;
+            state.pwrLvl = old.pwrLvl || 1;
+            state.coolLvl = old.coolLvl || 1;
+            state.cpuLvl = old.cpuLvl || 0;
+            state.raids = old.raids || 0;
+            if (Array.isArray(old.cards)) {
+              old.cards.forEach(c => {
+                const mapped = {
+                  name: (c.name || "Карта").replace("RTX", "NTX").replace("GTX", "KTX").replace("RX", "RZ"),
+                  basePrice: c.basePrice || c.price || 1000,
+                  income: c.income || 10,
+                  watts: c.watts || 150,
+                  oc: c.oc || 0,
+                  used: !!c.used,
+                  dead: !!c.dead,
+                  risk: c.risk || 0,
+                  isDev6000: !!c.isDev6000
+                };
+                if (state.racks[0].cards.length < 4) state.racks[0].cards.push(mapped);
+                else state.inv.push(mapped);
+              });
             }
-          });
+          }
         }
       } catch (e) {}
 
-      if (isDev) {
-        document.getElementById('devPanel').style.display = 'block';
-        document.getElementById('devBadge').style.display = 'inline-block';
-        document.getElementById('devVipBtn').textContent = state.vip ? 'VIP: ВКЛ' : 'VIP: ВЫКЛ';
+      if (isDev) state.vip = true;
+      if (VIP_IDS.includes(uid)) state.vip = true;
+
+      // Расчёт офлайн-дохода
+      const now = Date.now();
+      const diffSec = Math.floor((now - (state.lastSeen || now)) / 1000);
+      const inc = getTotalStats().income;
+      if (diffSec >= 60 && inc > 0) {
+        const maxHours = state.vip ? 8 : 4;
+        const mult = state.vip ? 1.0 : 0.5;
+        const cappedSec = Math.min(diffSec, maxHours * 3600);
+        pendingOffline = Math.floor(cappedSec * inc * mult);
+        if (pendingOffline > 0) {
+          const mins = Math.floor(cappedSec / 60);
+          document.getElementById("offlineTxt").textContent =
+            `Вы отсутствовали ${mins} мин. ${state.vip ? "VIP тариф: 100% дохода (лимит 8 ч.)." : "Обычный тариф: 50% дохода (лимит 4 ч.)."}`;
+          document.getElementById("offlineEarn").textContent = `+${fmt(pendingOffline)} ₽`;
+          document.getElementById("offlineModal").classList.add("open");
+        }
       }
-
-      document.getElementById('footerId').textContent =
-        `Ваш Telegram ID: ${userId || 'Локальный тест'} (${isDev ? 'Разработчик' : 'Игрок'})`;
-
-      checkOfflineEarnings();
+      state.lastSeen = now;
+      saveGame();
     }
 
-    function checkOfflineEarnings() {
-      if (!state.lastOnline) return;
-      const now = Date.now();
-      const diffSec = Math.floor((now - state.lastOnline) / 1000);
-      if (diffSec < 30) return;
-
-      const incomePerSec = getTotalIncome();
-      if (incomePerSec <= 0) return;
-
-      const maxHours = state.vip ? 8 : 4;
-      const rate = state.vip ? 1.0 : 0.5;
-      const effectiveSec = Math.min(diffSec, maxHours * 3600);
-      const earned = Math.floor(incomePerSec * effectiveSec * rate);
-
-      if (earned > 0) {
-        pendingOffline = earned;
-        const mins = Math.floor(effectiveSec / 60);
-        const h = Math.floor(mins / 60);
-        const m = mins % 60;
-        const timeStr = h > 0 ? `${h} ч. ${m} мин.` : `${m} мин.`;
-        const modeStr = state.vip ? 'VIP тариф: 100% дохода (лимит 8 ч.)' : 'Обычный тариф: 50% дохода (лимит 4 ч., с VIP — 100%)';
-
-        document.getElementById('offlineText').textContent =
-          `Вы отсутствовали ${timeStr}. ${modeStr}.`;
-        document.getElementById('offlineAmount').textContent = `+${fmt(earned)} ₽`;
-        document.getElementById('offlineModal').classList.add('open');
-      }
+    function saveGame() {
+      state.lastSeen = Date.now();
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
     }
 
     function claimOffline() {
-      state.balance += pendingOffline;
+      state.bal += pendingOffline;
       pendingOffline = 0;
-      document.getElementById('offlineModal').classList.remove('open');
-      saveState();
-      render();
+      closeModal("offlineModal");
+      saveGame();
+      renderAll();
     }
 
-    function updateTopUI() {
-      const inc = getTotalIncome();
-      const pwr = getTotalPower();
-      const pCap = getPowerCap();
-      const cCap = getCoolCap();
+    function getMaxPower() { return Math.floor(600 * Math.pow(1.85, state.pwrLvl - 1)); }
+    function getMaxCool() { return Math.floor(500 * Math.pow(1.85, state.coolLvl - 1)); }
+    function getPwrCost() { return Math.floor(600 * Math.pow(2.1, state.pwrLvl - 1)); }
+    function getCoolCost() { return Math.floor(550 * Math.pow(2.1, state.coolLvl - 1)); }
 
-      document.getElementById('balanceText').textContent = `${fmt(state.balance)} ₽`;
-      document.getElementById('incomeText').textContent = `Доход: +${fmt(inc)} ₽/сек • Карт: ${state.gpus.length}`;
-      document.getElementById('vipBadge').style.display = state.vip ? 'inline-block' : 'none';
-
-      document.getElementById('powerText').textContent = `${fmt(pwr)} / ${fmt(pCap)} Вт`;
-      document.getElementById('coolText').textContent = `${fmt(pwr)} / ${fmt(cCap)} Вт`;
-
-      const pPct = Math.min(100, (pwr / pCap) * 100);
-      const cPct = Math.min(100, (pwr / cCap) * 100);
-
-      const pBar = document.getElementById('powerBar');
-      const cBar = document.getElementById('coolBar');
-      pBar.style.width = `${pPct}%`;
-      cBar.style.width = `${cPct}%`;
-
-      const overloaded = pwr > pCap || pwr > cCap;
-      pBar.classList.toggle('danger', pwr > pCap);
-      cBar.classList.toggle('danger', pwr > cCap);
-      document.getElementById('overloadWarn').style.display = overloaded ? 'block' : 'none';
-    }
-
-    function setTab(tab) {
-      currentTab = tab;
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById(`tab-${tab}`).classList.add('active');
-      render();
-    }
-
-    function render() {
-      updateTopUI();
-      const area = document.getElementById('contentArea');
-
-      if (currentTab === 'farm') {
-        if (state.gpus.length === 0) {
-          area.innerHTML = `
-            <div class="panel empty-box">
-              <div style="font-size:32px; margin-bottom:8px;">🔌</div>
-              <div style="font-weight:800; font-size:16px; margin-bottom:6px;">Ферма пока пустая</div>
-              <p style="font-size:13px; color:var(--muted); margin-bottom:14px;">У тебя есть стартовые 500 ₽ — хватит на первую б/у карту с барахолки!</p>
-              <button type="button" class="btn btn-amber" style="width:100%;" onclick="setTab('used')">Перейти на Б/У Рынок</button>
-            </div>`;
-          return;
-        }
-
-        let html = '';
-        state.gpus.forEach((g, idx) => {
-          const oc = g.overclock || 0;
-          const title = oc > 0 ? `${g.name} | +${oc}` : g.name;
-          const inc = getCardIncome(g);
-          const pwr = getCardPower(g);
-          const sellPrice = getCardSellPrice(g);
-
-          let tags = g.used
-            ? `<span class="tag tag-used">Б/У</span>`
-            : `<span class="tag tag-new">НОВАЯ</span>`;
-          if (oc > 0) tags += `<span class="tag tag-oc">РАЗГОН +${oc}</span>`;
-          if (g.dead) tags += `<span class="tag tag-dead">ОТВАЛ ЧИПА</span>`;
-
-          let leftBtn = '';
-          if (g.dead) {
-            const repairCost = Math.round((g.basePrice || 500) * 0.35);
-            leftBtn = `<button type="button" class="btn btn-amber" onclick="repairGpu(${idx})">🔥 Прогреть (${fmt(repairCost)} ₽)</button>`;
-          } else if (g.used) {
-            leftBtn = `<button type="button" class="btn btn-dark" disabled>Разгон недоступен (Б/У)</button>`;
-          } else {
-            const minBet = getMinBet(g);
-            leftBtn = `<button type="button" class="btn btn-purple" onclick="openOcModal(${idx})">🎡 Разгон (от ${fmt(minBet)} ₽)</button>`;
+    function getTotalStats() {
+      let rawInc = 0, watts = 0, activeCards = 0;
+      state.racks.forEach(r => {
+        r.cards.forEach(c => {
+          activeCards++;
+          if (!c.dead) {
+            rawInc += c.income;
+            watts += c.watts;
           }
+        });
+      });
+      const cpuMult = CPUS[state.cpuLvl]?.mult || 1;
+      return { income: Math.floor(rawInc * cpuMult), watts, activeCards };
+    }
 
+    function getSellPrice(c) {
+      if (c.isDev6000) return 500000000;
+      const base = c.basePrice || 500;
+      return Math.floor(base * 0.5 + base * 0.35 * (c.oc || 0));
+    }
+
+    function getMinSpinCost(c) {
+      const base = c.basePrice || 1000;
+      const step = Math.max(100, Math.floor(base * 0.08));
+      return Math.floor(step * Math.pow(1.3, c.oc || 0));
+    }
+
+    function setTab(tab, el) {
+      currentTab = tab;
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      if (el) el.classList.add("active");
+      renderTab();
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove("open");
+    }
+
+    function renderAll() {
+      const st = getTotalStats();
+      const maxP = getMaxPower();
+      const maxC = getMaxCool();
+
+      document.getElementById("balTxt").textContent = `${fmt(state.bal)} ₽`;
+      document.getElementById("subStat").textContent = `Доход: +${fmt(st.income)} ₽/сек • В стойках: ${st.activeCards} шт.`;
+      document.getElementById("pwrTxt").textContent = `${fmt(st.watts)} / ${fmt(maxP)} Вт`;
+      document.getElementById("coolTxt").textContent = `${fmt(st.watts)} / ${fmt(maxC)} Вт`;
+
+      const pPct = Math.min(100, (st.watts / maxP) * 100);
+      const cPct = Math.min(100, (st.watts / maxC) * 100);
+      const pBar = document.getElementById("pwrBar");
+      const cBar = document.getElementById("coolBar");
+      pBar.style.width = pPct + "%";
+      pBar.style.background = st.watts > maxP ? "var(--red)" : "var(--green)";
+      cBar.style.width = cPct + "%";
+      cBar.style.background = st.watts > maxC ? "var(--red)" : "#38bdf8";
+
+      document.getElementById("vipBadge").style.display = state.vip ? "inline-block" : "none";
+      document.getElementById("devBadge").style.display = isDev ? "inline-block" : "none";
+      document.getElementById("devBox").style.display = isDev ? "block" : "none";
+      if (isDev) {
+        document.getElementById("devVipBtn").textContent = state.vip ? "VIP: ВКЛ" : "VIP: ВЫКЛ";
+      }
+      document.getElementById("footerId").textContent = `Telegram ID: ${uid || "Локальный"} ${isDev ? "(Разработчик)" : ""}`;
+      renderTab();
+    }
+
+    function renderTab() {
+      const box = document.getElementById("content");
+      let html = "";
+
+      if (currentTab === "farm") {
+        state.racks.forEach((r, idx) => {
+          const info = RACK_TYPES.find(t => t.id === r.typeId) || RACK_TYPES[0];
+          let rInc = 0, rWatts = 0, deadCnt = 0;
+          const mult = CPUS[state.cpuLvl]?.mult || 1;
+          r.cards.forEach(c => {
+            if (c.dead) deadCnt++;
+            else { rInc += c.income; rWatts += c.watts; }
+          });
           html += `
-            <div class="gpu-card ${g.dead ? 'dead' : ''}">
-              <div class="gpu-top">
-                <div class="gpu-name">${title}</div>
-                <div class="tag-row">${tags}</div>
+            <div class="item-card" onclick="openRack(${idx})" style="cursor:pointer">
+              <div class="item-head">
+                <div class="item-title">🗄 ${info.name} #${idx + 1}</div>
+                <span class="tag tag-new">${r.cards.length} / ${info.slots} слотов</span>
               </div>
-              <div class="gpu-stats">
-                <span>💰 +${fmt(inc)} ₽/сек</span>
-                <span>⚡ ${fmt(pwr)} Вт</span>
-                ${g.used && !g.dead ? `<span>💀 Риск отвала: ${(g.breakChance * 100).toFixed(1)}%</span>` : ''}
+              <div class="item-meta">
+                💰 Доход: <b>+${fmt(Math.floor(rInc * mult))} ₽/сек</b> • ⚡ ${fmt(rWatts)} Вт
+                ${deadCnt > 0 ? `<br><span style="color:var(--red)">⚠️ В отвале: ${deadCnt} шт.</span>` : ""}
               </div>
-              <div class="btn-row">
-                ${leftBtn}
-                <button type="button" class="btn btn-dark" onclick="askSellGpu(${idx})">Продать (${fmt(sellPrice)} ₽)</button>
-              </div>
+              <button type="button" class="btn-green" style="width:100%">Открыть стойку</button>
             </div>`;
         });
-        area.innerHTML = html;
-      }
-
-      if (currentTab === 'shop') {
-        let html = `<div class="section-title">Новые видеокарты (доступен разгон)</div>`;
-        SHOP_GPUS.forEach(item => {
+      } else if (currentTab === "inv") {
+        if (!state.inv.length) {
+          html = `<div class="item-card"><div class="item-meta" style="margin:0;text-align:center">Склад пуст. Купи видеокарты в магазине!</div></div>`;
+        } else {
+          // Группировка одинаковых карт чтобы не лагало при 500+ картах
+          const groups = {};
+          state.inv.forEach((c, idx) => {
+            const key = `${c.name}|${c.oc}|${c.dead ? 1 : 0}|${c.used ? 1 : 0}`;
+            if (!groups[key]) groups[key] = { card: c, count: 0, firstIdx: idx };
+            groups[key].count++;
+          });
+          Object.values(groups).forEach(g => {
+            const c = g.card;
+            html += `
+              <div class="item-card">
+                <div class="item-head">
+                  <div class="item-title">${c.name}${c.oc > 0 ? " | +" + c.oc : ""} <span style="color:var(--green)">×${g.count}</span></div>
+                  <span class="tag ${c.dead ? 'tag-dead' : (c.used ? 'tag-used' : 'tag-new')}">${c.dead ? 'ОТВАЛ' : (c.used ? 'Б/У' : 'НОВАЯ')}</span>
+                </div>
+                <div class="item-meta">💰 +${fmt(c.income)} ₽/сек • ⚡ ${fmt(c.watts)} Вт (лежит на складе)</div>
+                <div class="btn-row">
+                  <button type="button" class="btn-purple" onclick="quickInsert(${g.firstIdx})">В свободную стойку</button>
+                  <button type="button" onclick="sellFromInv(${g.firstIdx})">Продать 1 шт. (${fmt(getSellPrice(c))} ₽)</button>
+                </div>
+              </div>`;
+          });
+        }
+      } else if (currentTab === "shop") {
+        html += `<div class="sub-stat" style="margin-bottom:8px;font-weight:700">🗄 СТОЙКИ ДЛЯ ВИДЕОКАРТ</div>`;
+        RACK_TYPES.forEach(rt => {
           html += `
-            <div class="gpu-card">
-              <div class="gpu-top">
-                <div class="gpu-name">${item.name}</div>
-                <span class="tag tag-new">ГАРАНТИЯ</span>
+            <div class="item-card">
+              <div class="item-head">
+                <div class="item-title">${rt.name}</div>
+                <span class="tag tag-oc">${rt.slots} слотов</span>
               </div>
-              <div class="gpu-stats">
-                <span>💰 +${fmt(item.income)} ₽/сек</span>
-                <span>⚡ ${item.power} Вт</span>
-              </div>
-              <button type="button" class="btn btn-green" style="width:100%;" onclick="buyNewGpu('${item.id}')">Купить за ${fmt(item.price)} ₽</button>
+              <div class="item-meta">Позволяет установить до ${rt.slots} видеокарт одновременно.</div>
+              <button type="button" class="btn-purple" style="width:100%" onclick="buyRack('${rt.id}')">Купить за ${fmt(rt.price)} ₽</button>
             </div>`;
         });
-        area.innerHTML = html;
-      }
 
-      if (currentTab === 'used') {
-        let html = `<div class="section-title">Барахолка (дёшево, без разгона, риск отвала)</div>`;
-        USED_GPUS.forEach(item => {
+        html += `<div class="sub-stat" style="margin:12px 0 8px;font-weight:700">🆕 НОВЫЕ ВИДЕОКАРТЫ (ДОСТУПЕН РАЗГОН)</div>`;
+        NEW_GPUS.forEach(g => {
           html += `
-            <div class="gpu-card">
-              <div class="gpu-top">
-                <div class="gpu-name">${item.name}</div>
+            <div class="item-card">
+              <div class="item-head">
+                <div class="item-title">${g.name}</div>
+                <span class="tag tag-new">НОВАЯ</span>
+              </div>
+              <div class="item-meta">💰 +${fmt(g.income)} ₽/сек • ⚡ ${g.watts} Вт</div>
+              <button type="button" class="btn-green" style="width:100%" onclick="buyGpu('${g.id}', false)">Купить на склад (${fmt(g.price)} ₽)</button>
+            </div>`;
+        });
+
+        html += `<div class="sub-stat" style="margin:12px 0 8px;font-weight:700">🏚 Б/У РЫНОК (ДЕШЕВО, НО РИСК ОТВАЛА)</div>`;
+        USED_GPUS.forEach(g => {
+          html += `
+            <div class="item-card">
+              <div class="item-head">
+                <div class="item-title">${g.name}</div>
                 <span class="tag tag-used">Б/У</span>
               </div>
-              <div class="gpu-stats">
-                <span>💰 +${fmt(item.income)} ₽/сек</span>
-                <span>⚡ ${item.power} Вт</span>
-                <span>💀 Риск: ${(item.breakChance * 100).toFixed(1)}%</span>
-              </div>
-              <button type="button" class="btn btn-amber" style="width:100%;" onclick="buyUsedGpu('${item.id}')">Взять с рук за ${fmt(item.price)} ₽</button>
+              <div class="item-meta">💰 +${fmt(g.income)} ₽/сек • ⚡ ${g.watts} Вт • 💀 Риск отвала: ${(g.risk * 100).toFixed(1)}%</div>
+              <button type="button" class="btn-gold" style="width:100%" onclick="buyGpu('${g.id}', true)">Купить с рук (${fmt(g.price)} ₽)</button>
             </div>`;
         });
-        area.innerHTML = html;
-      }
-
-      if (currentTab === 'grid') {
-        const pCap = getPowerCap();
-        const pCost = getPowerCost();
-        const cCap = getCoolCap();
-        const cCost = getCoolCost();
-        const nextCpu = CPUS[state.cpuLevel + 1];
-        const curCpu = CPUS[state.cpuLevel];
-
-        let cpuBtn = nextCpu
-          ? `<button type="button" class="btn btn-purple" style="width:100%;" onclick="upgradeCpu()">Улучшить до «${nextCpu.name}» (${fmt(nextCpu.cost)} ₽)</button>`
-          : `<button type="button" class="btn btn-dark" style="width:100%;" disabled>Топовая сборка Ройзен установлена</button>`;
-
-        area.innerHTML = `
-          <div class="section-title">Электросеть и охлаждение (без лимита)</div>
-          <div class="gpu-card">
-            <div class="gpu-top">
-              <div class="gpu-name">⚡ Проводка (Ур. ${state.powerLevel})</div>
-              <span class="tag tag-new">${fmt(pCap)} Вт</span>
-            </div>
-            <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">Увеличивает допустимую нагрузку на электросеть в 1.85 раза.</p>
-            <button type="button" class="btn btn-green" style="width:100%;" onclick="upgradePower()">Улучшить проводку (${fmt(pCost)} ₽)</button>
+      } else if (currentTab === "power") {
+        const nextCpu = CPUS[state.cpuLvl + 1];
+        html += `
+          <div class="item-card">
+            <div class="item-head"><div class="item-title">⚡ Проводка (Ур. ${state.pwrLvl})</div></div>
+            <div class="item-meta">Текущий лимит: <b>${fmt(getMaxPower())} Вт</b> → След.: <b>${fmt(Math.floor(600 * Math.pow(1.85, state.pwrLvl)))} Вт</b></div>
+            <button type="button" class="btn-green" style="width:100%" onclick="upgradePwr()">Улучшить (${fmt(getPwrCost())} ₽)</button>
           </div>
-
-          <div class="gpu-card">
-            <div class="gpu-top">
-              <div class="gpu-name">❄️ Охлаждение (Ур. ${state.coolLevel})</div>
-              <span class="tag tag-new">${fmt(cCap)} Вт</span>
-            </div>
-            <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">Отводит тепло от фермы, чтобы соседи не жаловались на гул.</p>
-            <button type="button" class="btn btn-green" style="width:100%;" onclick="upgradeCool()">Улучшить охлаждение (${fmt(cCost)} ₽)</button>
+          <div class="item-card">
+            <div class="item-head"><div class="item-title">❄️ Охлаждение (Ур. ${state.coolLvl})</div></div>
+            <div class="item-meta">Текущий отвод: <b>${fmt(getMaxCool())} Вт</b> → След.: <b>${fmt(Math.floor(500 * Math.pow(1.85, state.coolLvl)))} Вт</b></div>
+            <button type="button" class="btn-purple" style="width:100%" onclick="upgradeCool()">Улучшить (${fmt(getCoolCost())} ₽)</button>
           </div>
-
-          <div class="section-title">Процессоры и материнки (Этел / Ройзен)</div>
-          <div class="gpu-card">
-            <div class="gpu-top">
-              <div class="gpu-name">🧠 ${curCpu.name}</div>
-              <span class="tag tag-oc">БОНУС x${curCpu.mult.toFixed(2)}</span>
+          <div class="item-card">
+            <div class="item-head">
+              <div class="item-title">🧠 ${CPUS[state.cpuLvl].name}</div>
+              <span class="tag tag-oc">x${CPUS[state.cpuLvl].mult.toFixed(2)}</span>
             </div>
-            <p style="font-size:12px; color:var(--muted); margin-bottom:10px;">Ускоряет хешрейт всех видеокарт в ферме.</p>
-            ${cpuBtn}
+            <div class="item-meta">Ускоряет общий доход всех видеокарт в стойках.</div>
+            ${nextCpu
+              ? `<button type="button" class="btn-gold" style="width:100%" onclick="upgradeCpu()">Улучшить до ${nextCpu.name} (${fmt(nextCpu.price)} ₽)</button>`
+              : `<button type="button" disabled style="width:100%">Максимальный процессор</button>`}
+          </div>
+          <div class="item-card">
+            <div class="item-head"><div class="item-title">🎟 Активация промокода</div></div>
+            <div class="item-meta">Введи персональный код от разработчика для получения VIP-статуса:</div>
+            <div class="input-row">
+              <input type="text" id="promoInput" placeholder="VIP-XXXX-XXXX" />
+              <button type="button" class="btn-green" style="flex:0 0 110px" onclick="redeemCode()">Ввести</button>
+            </div>
           </div>`;
       }
+      box.innerHTML = html;
     }
 
-    function buyNewGpu(id) {
-      const item = SHOP_GPUS.find(x => x.id === id);
-      if (!item) return;
-      if (state.balance < item.price) return showToast('Не хватает рублей!');
-      state.balance -= item.price;
-      state.gpus.push({
-        name: item.name,
-        basePrice: item.price,
-        baseIncome: item.income,
-        basePower: item.power,
-        overclock: 0,
-        used: false,
-        dead: false
+    function buyRack(typeId) {
+      const rt = RACK_TYPES.find(t => t.id === typeId);
+      if (!rt || state.bal < rt.price) return showToast("Не хватает денег на стойку!");
+      state.bal -= rt.price;
+      state.racks.push({ id: Date.now(), typeId: rt.id, cards: [] });
+      saveGame(); renderAll();
+      showToast(`Куплена стойка: ${rt.name}`);
+    }
+
+    function buyGpu(id, isUsed) {
+      const list = isUsed ? USED_GPUS : NEW_GPUS;
+      const g = list.find(x => x.id === id);
+      if (!g || state.bal < g.price) return showToast("Недостаточно средств!");
+      state.bal -= g.price;
+      const card = {
+        name: g.name,
+        basePrice: g.price,
+        income: g.income,
+        watts: g.watts,
+        oc: 0,
+        used: isUsed,
+        dead: false,
+        risk: g.risk || 0
+      };
+      // Автоматически ставим в первую стойку со свободным слотом, иначе на склад
+      const freeRack = state.racks.find(r => {
+        const info = RACK_TYPES.find(t => t.id === r.typeId) || RACK_TYPES[0];
+        return r.cards.length < info.slots;
       });
-      saveState();
-      render();
-      showToast(`Куплена ${item.name}!`);
+      if (freeRack) {
+        freeRack.cards.push(card);
+        showToast(`${g.name} установлена в стойку!`);
+      } else {
+        state.inv.push(card);
+        showToast(`Нет свободных слотов — ${g.name} отправлена на склад!`);
+      }
+      saveGame(); renderAll();
     }
 
-    function buyUsedGpu(id) {
-      const item = USED_GPUS.find(x => x.id === id);
-      if (!item) return;
-      if (state.balance < item.price) return showToast('Не хватает рублей!');
-      state.balance -= item.price;
-      state.gpus.push({
-        name: item.name,
-        basePrice: item.price,
-        baseIncome: item.income,
-        basePower: item.power,
-        overclock: 0,
-        used: true,
-        breakChance: item.breakChance,
-        dead: false
+    function quickInsert(invIdx) {
+      const freeRack = state.racks.find(r => {
+        const info = RACK_TYPES.find(t => t.id === r.typeId) || RACK_TYPES[0];
+        return r.cards.length < info.slots;
       });
-      saveState();
-      render();
-      showToast(`Куплена б/у ${item.name}`);
+      if (!freeRack) return showToast("Все стойки заполнены! Купи новую стойку в магазине.");
+      const card = state.inv.splice(invIdx, 1)[0];
+      freeRack.cards.push(card);
+      saveGame(); renderAll();
+      showToast("Карта установлена в стойку!");
     }
 
-    function repairGpu(idx) {
-      const g = state.gpus[idx];
-      if (!g || !g.dead) return;
-      const cost = Math.round((g.basePrice || 500) * 0.35);
-      if (state.balance < cost) return showToast('Не хватает на прогрев чипа!');
-      state.balance -= cost;
-      if (Math.random() < 0.75) {
-        g.dead = false;
-        showToast('🔥 Чип прогрет! Карта снова майнит.');
+    function sellFromInv(invIdx) {
+      const c = state.inv[invIdx];
+      if (!c) return;
+      if (c.oc > 0 && !confirm(`Точно продать ${c.name} | +${c.oc} за ${fmt(getSellPrice(c))} ₽?`)) return;
+      state.bal += getSellPrice(c);
+      state.inv.splice(invIdx, 1);
+      saveGame(); renderAll();
+      showToast("Карта продана со склада");
+    }
+
+    function openRack(rIdx) {
+      activeRackIdx = rIdx;
+      const r = state.racks[rIdx];
+      const info = RACK_TYPES.find(t => t.id === r.typeId) || RACK_TYPES[0];
+      document.getElementById("rackModalTitle").textContent = `${info.name} #${rIdx + 1}`;
+      document.getElementById("rackModalSub").textContent = `Занято слотов: ${r.cards.length} из ${info.slots}`;
+
+      let html = "";
+      r.cards.forEach((c, cIdx) => {
+        const canOc = !c.used && !c.dead && !c.isDev6000;
+        html += `
+          <div class="slot-box">
+            <div class="item-head">
+              <div class="item-title" style="font-size:14px">${c.name}${c.oc > 0 ? " | +" + c.oc : ""}</div>
+              <span class="tag ${c.dead ? 'tag-dead' : (c.used ? 'tag-used' : 'tag-new')}">${c.dead ? 'ОТВАЛ' : (c.used ? 'Б/У' : 'НОВАЯ')}</span>
+            </div>
+            <div class="item-meta" style="margin-bottom:8px">💰 +${fmt(c.income)} ₽/сек • ⚡ ${fmt(c.watts)} Вт</div>
+            <div class="btn-row">
+              ${c.dead
+                ? `<button type="button" class="btn-gold" onclick="repairCard(${rIdx}, ${cIdx})">🔥 Прогреть (${fmt(Math.floor(c.basePrice * 0.3))} ₽)</button>`
+                : (c.isDev6000
+                    ? `<button type="button" disabled>MAX (+999)</button>`
+                    : (canOc
+                        ? `<button type="button" class="btn-purple" onclick="openOc(${rIdx}, ${cIdx})">🎡 Разгон (от ${fmt(getMinSpinCost(c))} ₽)</button>`
+                        : `<button type="button" disabled>Разгон недоступен</button>`))}
+              <button type="button" style="flex:0 0 95px" onclick="removeFromRack(${rIdx}, ${cIdx})">На склад</button>
+            </div>
+          </div>`;
+      });
+
+      if (r.cards.length < info.slots) {
+        html += `<button type="button" class="btn-green" style="width:100%;margin-top:6px" onclick="openPickModal()">+ Поставить карту со склада (${state.inv.length} шт.)</button>`;
+      }
+      document.getElementById("rackSlotsList").innerHTML = html;
+      document.getElementById("rackModal").classList.add("open");
+    }
+
+    function removeFromRack(rIdx, cIdx) {
+      const card = state.racks[rIdx].cards.splice(cIdx, 1)[0];
+      state.inv.push(card);
+      saveGame(); renderAll();
+      openRack(rIdx);
+    }
+
+    function openPickModal() {
+      if (!state.inv.length) return showToast("На складе нет видеокарт!");
+      let html = "";
+      state.inv.forEach((c, idx) => {
+        html += `
+          <div class="slot-box" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+            <div>
+              <div style="font-weight:700;font-size:13px">${c.name}${c.oc > 0 ? " | +" + c.oc : ""}</div>
+              <div style="font-size:11px;color:var(--muted)">+${fmt(c.income)} ₽/сек • ${fmt(c.watts)} Вт</div>
+            </div>
+            <button type="button" class="btn-green" style="flex:0 0 85px;padding:8px" onclick="insertFromPick(${idx})">Вставить</button>
+          </div>`;
+      });
+      document.getElementById("pickList").innerHTML = html;
+      document.getElementById("pickModal").classList.add("open");
+    }
+
+    function insertFromPick(invIdx) {
+      const r = state.racks[activeRackIdx];
+      const info = RACK_TYPES.find(t => t.id === r.typeId) || RACK_TYPES[0];
+      if (r.cards.length >= info.slots) return closeModal("pickModal");
+      const card = state.inv.splice(invIdx, 1)[0];
+      r.cards.push(card);
+      closeModal("pickModal");
+      saveGame(); renderAll();
+      openRack(activeRackIdx);
+    }
+
+    function repairCard(rIdx, cIdx) {
+      const c = state.racks[rIdx].cards[cIdx];
+      const cost = Math.floor(c.basePrice * 0.3);
+      if (state.bal < cost) return showToast("Не хватает денег на прогрев!");
+      state.bal -= cost;
+      if (Math.random() < 0.65) {
+        c.dead = false;
+        showToast("Успех! Чип прогрет, карта снова майнит!");
       } else {
-        showToast('💀 Прогрев не помог, попробуй ещё раз.');
+        state.racks[rIdx].cards.splice(cIdx, 1);
+        showToast("Чип окончательно сгорел при прогреве...");
       }
-      saveState();
-      render();
+      saveGame(); renderAll();
+      openRack(rIdx);
     }
 
-    function askSellGpu(idx) {
-      const g = state.gpus[idx];
-      if (!g) return;
-      const price = getCardSellPrice(g);
-      if ((g.overclock || 0) > 0 || g.isGodCard) {
-        sellIndex = idx;
-        const ocTitle = g.overclock > 0 ? `${g.name} | +${g.overclock}` : g.name;
-        document.getElementById('sellDesc').textContent =
-          `Карта «${ocTitle}» разогнана. Продать её за ${fmt(price)} ₽?`;
-        document.getElementById('sellModal').classList.add('open');
-      } else {
-        state.balance += price;
-        state.gpus.splice(idx, 1);
-        saveState();
-        render();
-        showToast(`Продано за ${fmt(price)} ₽`);
-      }
+    function openOc(rIdx, cIdx) {
+      ocTarget = { rIdx, cIdx };
+      const c = state.racks[rIdx].cards[cIdx];
+      document.getElementById("ocTitle").textContent = `Разгон: ${c.name} | +${c.oc}`;
+      const penalty = Math.floor(c.oc / 5) * 12;
+      document.getElementById("ocInfo").textContent = penalty > 0
+        ? `Штраф за высокий разгон (+${c.oc}): -${penalty}% к шансу успеха.`
+        : `Успешный разгон увеличит доход на +25% и потребление на +18%.`;
+      document.getElementById("ocSlider").value = 3;
+      document.getElementById("spinBtn").disabled = false;
+      updateOcUi();
+      document.getElementById("ocModal").classList.add("open");
     }
 
-    function confirmSell() {
-      if (sellIndex !== null && state.gpus[sellIndex]) {
-        const g = state.gpus[sellIndex];
-        const price = getCardSellPrice(g);
-        state.balance += price;
-        state.gpus.splice(sellIndex, 1);
-        showToast(`Продано за ${fmt(price)} ₽`);
-      }
-      closeSellModal();
-      saveState();
-      render();
+    function updateOcUi() {
+      if (!ocTarget) return;
+      const c = state.racks[ocTarget.rIdx].cards[ocTarget.cIdx];
+      const mult = parseInt(document.getElementById("ocSlider").value, 10);
+      const minCost = getMinSpinCost(c);
+      const bet = minCost * mult;
+      const penalty = Math.floor(c.oc / 5) * 12;
+      const rawChance = 15 + mult * 7 - penalty;
+      const chance = Math.max(3, Math.min(78, rawChance));
+
+      document.getElementById("ocChanceTxt").textContent = `Шанс успеха: ${chance}%`;
+      document.getElementById("ocBetTxt").textContent = `Ставка: ${fmt(bet)} ₽`;
+      const deg = Math.round((chance / 100) * 360);
+      document.getElementById("wheelEl").style.background = `conic-gradient(var(--green) 0deg ${deg}deg, var(--red) ${deg}deg 360deg)`;
     }
 
-    function closeSellModal() {
-      sellIndex = null;
-      document.getElementById('sellModal').classList.remove('open');
+    function spinWheel() {
+      if (isSpinning || !ocTarget) return;
+      const c = state.racks[ocTarget.rIdx].cards[ocTarget.cIdx];
+      const mult = parseInt(document.getElementById("ocSlider").value, 10);
+      const bet = getMinSpinCost(c) * mult;
+      if (state.bal < bet) return showToast("Не хватает денег на ставку!");
+
+      state.bal -= bet;
+      saveGame(); renderAll();
+
+      isSpinning = true;
+      document.getElementById("spinBtn").disabled = true;
+
+      const penalty = Math.floor(c.oc / 5) * 12;
+      const chance = Math.max(3, Math.min(78, 15 + mult * 7 - penalty));
+      const win = (Math.random() * 100) < chance;
+
+      const winDeg = (chance / 100) * 360;
+      const targetStop = win
+        ? Math.random() * (winDeg - 4) + 2
+        : winDeg + Math.random() * (360 - winDeg - 4) + 2;
+
+      wheelAngle += 1440 + (360 - targetStop - (wheelAngle % 360));
+      document.getElementById("wheelEl").style.transform = `rotate(${wheelAngle}deg)`;
+
+      setTimeout(() => {
+        isSpinning = false;
+        document.getElementById("spinBtn").disabled = false;
+        if (win) {
+          c.oc += 1;
+          c.income = Math.floor(c.income * 1.25);
+          c.watts = Math.floor(c.watts * 1.18);
+          showToast(`УСПЕХ! Теперь ${c.name} | +${c.oc}`);
+        } else {
+          showToast("Не повезло! Сектор сгорел, разгон не удался.");
+        }
+        saveGame(); renderAll();
+        openOc(ocTarget.rIdx, ocTarget.cIdx);
+        openRack(ocTarget.rIdx);
+      }, 2250);
     }
 
-    function upgradePower() {
-      const cost = getPowerCost();
-      if (state.balance < cost) return showToast('Не хватает рублей!');
-      state.balance -= cost;
-      state.powerLevel += 1;
-      saveState();
-      render();
-      showToast(`Проводка улучшена до Ур. ${state.powerLevel}!`);
+    function upgradePwr() {
+      const cost = getPwrCost();
+      if (state.bal < cost) return showToast("Недостаточно средств!");
+      state.bal -= cost; state.pwrLvl++;
+      saveGame(); renderAll();
     }
 
     function upgradeCool() {
       const cost = getCoolCost();
-      if (state.balance < cost) return showToast('Не хватает рублей!');
-      state.balance -= cost;
-      state.coolLevel += 1;
-      saveState();
-      render();
-      showToast(`Охлаждение улучшено до Ур. ${state.coolLevel}!`);
+      if (state.bal < cost) return showToast("Недостаточно средств!");
+      state.bal -= cost; state.coolLvl++;
+      saveGame(); renderAll();
     }
 
     function upgradeCpu() {
-      const next = CPUS[state.cpuLevel + 1];
-      if (!next) return;
-      if (state.balance < next.cost) return showToast('Не хватает рублей!');
-      state.balance -= next.cost;
-      state.cpuLevel += 1;
-      saveState();
-      render();
-      showToast(`Установлен ${next.name}!`);
+      const next = CPUS[state.cpuLvl + 1];
+      if (!next || state.bal < next.price) return showToast("Недостаточно средств!");
+      state.bal -= next.price; state.cpuLvl++;
+      saveGame(); renderAll();
     }
 
-    // Колесо разгона
-    function getMinBet(g) {
-      const base = Math.max(100, Math.round((g.basePrice || 1200) * 0.08));
-      const oc = g.overclock || 0;
-      return Math.round(base * Math.pow(1.30, oc));
-    }
-
-    function getOcChance(g, steps) {
-      const oc = g.overclock || 0;
-      const tierPenalty = Math.floor(oc / 5) * 12; // каждые +5 уровней минус 12%
-      const maxCap = Math.max(9, 78 - tierPenalty);
-      const raw = 12 + (steps - 1) * 6.6;
-      return Math.max(3, Math.min(maxCap, Math.round(raw)));
-    }
-
-    function openOcModal(idx) {
-      const g = state.gpus[idx];
-      if (!g || g.used || g.dead) return;
-      ocIndex = idx;
-      ocSteps = 1;
-      isSpinning = false;
-      document.getElementById('spinBtn').disabled = false;
-      updateOcModal();
-      document.getElementById('ocModal').classList.add('open');
-    }
-
-    function closeOcModal() {
-      if (isSpinning) return;
-      document.getElementById('ocModal').classList.remove('open');
-    }
-
-    function changeBet(delta) {
-      if (isSpinning) return;
-      ocSteps = Math.max(1, Math.min(11, ocSteps + delta));
-      updateOcModal();
-    }
-
-    function updateOcModal() {
-      const g = state.gpus[ocIndex];
-      if (!g) return;
-      const oc = g.overclock || 0;
-      const bet = getMinBet(g) * ocSteps;
-      const chance = getOcChance(g, ocSteps);
-
-      document.getElementById('ocTitle').textContent = `${g.name} | +${oc} → +${oc + 1}`;
-      document.getElementById('ocChanceLabel').textContent = `Шанс успеха: ${chance}%`;
-      document.getElementById('ocBetLabel').textContent = `Ставка: ${fmt(bet)} ₽`;
-
-      const deg = (chance / 100) * 360;
-      document.getElementById('wheelDisk').style.background =
-        `conic-gradient(#00e676 0deg ${deg}deg, #ff1744 ${deg}deg 360deg)`;
-    }
-
-    function spinOverclock() {
-      if (isSpinning || ocIndex === null) return;
-      const g = state.gpus[ocIndex];
-      const bet = getMinBet(g) * ocSteps;
-      const chance = getOcChance(g, ocSteps);
-
-      if (state.balance < bet) return showToast('Не хватает рублей на ставку!');
-
-      state.balance -= bet;
-      isSpinning = true;
-      document.getElementById('spinBtn').disabled = true;
-      updateTopUI();
-
-      const win = (Math.random() * 100) < chance;
-      const greenDeg = (chance / 100) * 360;
-      const targetSector = win
-        ? Math.random() * Math.max(1, greenDeg - 4) + 2
-        : greenDeg + Math.random() * Math.max(1, 356 - greenDeg) + 2;
-
-      wheelAngle += 1440 + (360 - targetSector - (wheelAngle % 360));
-      document.getElementById('wheelDisk').style.transform = `rotate(${wheelAngle}deg)`;
-
-      setTimeout(() => {
-        isSpinning = false;
-        document.getElementById('spinBtn').disabled = false;
-        if (win) {
-          g.overclock = (g.overclock || 0) + 1;
-          showToast(`✅ Успех! ${g.name} теперь +${g.overclock}`);
-        } else {
-          showToast('❌ Не повезло! Частоты сбросились.');
-        }
-        saveState();
-        render();
-        updateOcModal();
-      }, 2250);
-    }
-
-    // Облавы соседей
-    function getRaidCost() {
-      return 5000 * Math.pow(2, state.raidCount || 0);
-    }
-
-    function triggerRaid(force = false) {
-      const pwr = getTotalPower();
-      const overloaded = pwr > getPowerCap() || pwr > getCoolCap();
-      if (!force && !overloaded) return;
-
-      const cost = getRaidCost();
-      document.getElementById('raidDesc').textContent =
-        `Соседи пожаловались на шум и перегрузку щитка! Сумма откупа: ${fmt(cost)} ₽.`;
-      document.getElementById('raidPayBtn').textContent = `Откупиться (${fmt(cost)} ₽)`;
-      document.getElementById('raidModal').classList.add('open');
-    }
-
-    function payRaid() {
-      const cost = getRaidCost();
-      if (state.balance >= cost) {
-        state.balance -= cost;
-        showToast(`Откупились за ${fmt(cost)} ₽`);
-      } else {
-        state.balance = 0;
-        if (state.gpus.length > 0) state.gpus.pop();
-        showToast('Денег не хватило — конфисковали 1 видеокарту!');
+    // Генерация и проверка персональных VIP-промокодов
+    function signCode(seed, targetUid) {
+      const str = `${seed}:${targetUid}:${SECRET_SALT}`;
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
       }
-      state.raidCount = (state.raidCount || 0) + 1;
-      document.getElementById('raidModal').classList.remove('open');
-      saveState();
-      render();
+      return (h >>> 0).toString(16).toUpperCase().padStart(8, "0").slice(0, 4);
     }
 
-    // DEV MODE функции
-    function devAddMoney() {
-      if (!isDev) return;
-      state.balance += 1000000000;
-      saveState();
-      render();
-      showToast('+1 000 000 000 ₽ начислено');
+    function openPromoGen() {
+      document.getElementById("genCodeBox").textContent = "";
+      document.getElementById("promoModal").classList.add("open");
     }
 
-    function devReset() {
-      if (!isDev) return;
-      state.balance = 500;
-      state.gpus = [];
-      state.powerLevel = 1;
-      state.coolLevel = 1;
-      state.cpuLevel = 0;
-      state.raidCount = 0;
-      saveState();
-      render();
-      showToast('Сброшено до 500 ₽');
+    function generateVipCode() {
+      const rawId = document.getElementById("targetIdInput").value.trim();
+      const targetUid = rawId ? parseInt(rawId, 10) : 0;
+      const seed = Math.floor(1000 + Math.random() * 9000);
+      const sig = signCode(seed, targetUid);
+      const code = `VIP-${seed}-${sig}`;
+      document.getElementById("genCodeBox").textContent = code;
+      showToast(targetUid ? `Код создан только для ID ${targetUid}` : "Универсальный VIP-код создан");
     }
 
-    function devGiveGodGpu() {
-      if (!isDev) return;
-      state.gpus.unshift({
-        name: 'NTX 6000 DEV EDITION',
+    function redeemCode() {
+      const input = document.getElementById("promoInput").value.trim().toUpperCase();
+      const parts = input.split("-");
+      if (parts.length !== 3 || parts[0] !== "VIP") return showToast("Неверный формат промокода!");
+      if (state.usedCodes.includes(input)) return showToast("Этот код уже активирован!");
+
+      const seed = parts[1];
+      const sig = parts[2];
+      const validPersonal = (uid > 0 && signCode(seed, uid) === sig);
+      const validGlobal = (signCode(seed, 0) === sig);
+
+      if (validPersonal || validGlobal) {
+        state.vip = true;
+        state.usedCodes.push(input);
+        document.getElementById("promoInput").value = "";
+        saveGame(); renderAll();
+        showToast("🎉 Промокод принят! Активирован VIP x2 ОФЛАЙН!");
+      } else {
+        showToast("Недействительный код или он привязан к другому Telegram ID!");
+      }
+    }
+
+    // DEV функции
+    function devAddMoney() { state.bal += 1000000000; saveGame(); renderAll(); }
+    function devGive6000() {
+      state.inv.push({
+        name: "NTX 6000 DEV EDITION",
         basePrice: 1000000000,
-        baseIncome: 15000000,
-        basePower: 1,
-        overclock: 999,
+        income: 3761250000,
+        watts: 1,
+        oc: 999,
         used: false,
         dead: false,
-        isGodCard: true
+        isDev6000: true
       });
-      saveState();
-      render();
-      showToast('👑 Выдана NTX 6000 | +999!');
+      saveGame(); renderAll();
+      showToast("NTX 6000 | +999 добавлена на склад!");
+    }
+    function devToggleVip() { state.vip = !state.vip; saveGame(); renderAll(); }
+    function devReset() {
+      state.bal = 500; state.pwrLvl = 1; state.coolLvl = 1; state.cpuLvl = 0; state.raids = 0;
+      state.racks = [{ id: Date.now(), typeId: "wood", cards: [] }];
+      state.inv = [];
+      saveGame(); renderAll();
+      showToast("Прогресс сброшен на 500 ₽");
     }
 
-    function devToggleVip() {
-      if (!isDev) return;
-      state.vip = !state.vip;
-      document.getElementById('devVipBtn').textContent = state.vip ? 'VIP: ВКЛ' : 'VIP: ВЫКЛ';
-      saveState();
-      render();
-      showToast(state.vip ? 'VIP включён (100% офлайн)' : 'VIP выключен (50% офлайн)');
+    function triggerRaid() {
+      const fine = 5000 * Math.pow(2, state.raids);
+      state.raids++;
+      const paid = Math.min(state.bal, fine);
+      state.bal -= paid;
+      saveGame(); renderAll();
+      alert(`🚨 ОБЛАВА! Соседи пожаловались на гул и скачки напряжения.
+Штраф / откуп: ${fmt(fine)} ₽ (списано ${fmt(paid)} ₽).`);
     }
 
-    // Игровой тик (раз в секунду)
+    // Основной тик игры (1 сек)
     setInterval(() => {
-      const inc = getTotalIncome();
-      if (inc > 0) {
-        state.balance += inc;
+      const st = getTotalStats();
+      if (st.income > 0) {
+        state.bal += st.income;
       }
-
-      // Проверка отвала б/у карт (раз в 10 сек шанс)
-      if (Math.random() < 0.1) {
-        for (const g of state.gpus) {
-          if (g.used && !g.dead && Math.random() < (g.breakChance || 0.03) * 0.2) {
-            g.dead = true;
-            showToast(`💀 Отвал чипа на ${g.name}!`);
+      // Риск отвала б/у карт
+      state.racks.forEach(r => {
+        r.cards.forEach(c => {
+          if (c.used && !c.dead && Math.random() < (c.risk / 60)) {
+            c.dead = true;
+            showToast(`💀 Отвал чипа на ${c.name}! Открой стойку для прогрева.`);
           }
-        }
+        });
+      });
+      // Риск облавы при перегрузке проводки или охлаждения
+      if (st.watts > getMaxPower() || st.watts > getMaxCool()) {
+        if (Math.random() < 0.04) triggerRaid();
       }
-
-      // Проверка облавы при перегрузе
-      const pwr = getTotalPower();
-      if ((pwr > getPowerCap() || pwr > getCoolCap()) && Math.random() < 0.04) {
-        if (!document.getElementById('raidModal').classList.contains('open')) {
-          triggerRaid(false);
-        }
-      }
-
-      updateTopUI();
-      if (currentTab === 'farm') render();
+      saveGame();
+      renderAll();
     }, 1000);
 
-    setInterval(saveState, 5000);
+    // Реальный счётчик онлайна через MQTT WebSockets
+    try {
+      const myPeer = "p_" + (uid || Math.random().toString(36).slice(2, 9));
+      const peers = new Map();
+      const client = mqtt.connect("wss://broker.emqx.io:8084/mqtt", { reconnectPeriod: 4000 });
+      const topic = "game_m1n1ng_bot_online_v1";
 
-    // Счётчик онлайна через бесплатный MQTT WebSocket брокер
-    const peers = new Map();
-    const myPeerId = `${userId || 'guest'}_${Math.random().toString(36).slice(2, 8)}`;
+      client.on("connect", () => {
+        client.subscribe(topic);
+        client.publish(topic, myPeer);
+      });
+      client.on("message", (t, msg) => {
+        const id = msg.toString();
+        peers.set(id, Date.now());
+      });
+      setInterval(() => {
+        if (client.connected) client.publish(topic, myPeer);
+        const now = Date.now();
+        peers.set(myPeer, now);
+        for (const [k, ts] of peers.entries()) {
+          if (now - ts > 12000) peers.delete(k);
+        }
+        const cnt = Math.max(1, peers.size);
+        const label = cnt >= 1000 ? (cnt / 1000).toFixed(1) + "к онлайн" : `${cnt} онлайн`;
+        document.getElementById("onlineTxt").textContent = label;
+      }, 4500);
+    } catch (e) {}
 
-    function updateOnlineCounter() {
-      const now = Date.now();
-      peers.set(myPeerId, now);
-      for (const [k, ts] of peers.entries()) {
-        if (now - ts > 12000) peers.delete(k);
-      }
-      const count = Math.max(1, peers.size);
-      let label = `${count} онлайн`;
-      if (count >= 1000000) label = `${(count / 1000000).toFixed(1).replace('.0', '')}м онлайн`;
-      else if (count >= 1000) label = `${(count / 1000).toFixed(1).replace('.0', '')}к онлайн`;
-      document.getElementById('onlineText').textContent = label;
-    }
-
-    function initOnlineTracker() {
-      updateOnlineCounter();
-      setInterval(updateOnlineCounter, 3000);
-
-      try {
-        const ws = new WebSocket('wss://broker.emqx.io:8084/mqtt');
-        const topic = 'tg_mining_sim_online_v1';
-
-        ws.onopen = () => {
-          // Подписка MQTT
-          const subPacket = new Uint8Array([
-            0x82, 2 + 2 + topic.length + 1,
-            0x00, 0x01,
-            0x00, topic.length,
-            ...new TextEncoder().encode(topic),
-            0x00
-          ]);
-          ws.send(subPacket);
-
-          const sendPing = () => {
-            if (ws.readyState !== 1) return;
-            const payload = JSON.stringify({ id: myPeerId });
-            const tBytes = new TextEncoder().encode(topic);
-            const pBytes = new TextEncoder().encode(payload);
-            const remLen = 2 + tBytes.length + pBytes.length;
-            const pkt = new Uint8Array(2 + remLen);
-            pkt[0] = 0x30;
-            pkt[1] = remLen;
-            pkt[2] = 0x00;
-            pkt[3] = tBytes.length;
-            pkt.set(tBytes, 4);
-            pkt.set(pBytes, 4 + tBytes.length);
-            ws.send(pkt);
-          };
-
-          sendPing();
-          setInterval(sendPing, 4500);
-        };
-
-        ws.onmessage = async (ev) => {
-          try {
-            const buf = await ev.data.arrayBuffer();
-            const txt = new TextDecoder().decode(new Uint8Array(buf));
-            const idx = txt.indexOf('{"id":');
-            if (idx !== -1) {
-              const data = JSON.parse(txt.slice(idx));
-              if (data.id) {
-                peers.set(data.id, Date.now());
-                updateOnlineCounter();
-              }
-            }
-          } catch (e) {}
-        };
-      } catch (e) {}
-    }
-
-    loadState();
-    render();
-    initOnlineTracker();
+    loadGame();
+    renderAll();
   </script>
 </body>
 </html>
