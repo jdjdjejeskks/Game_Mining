@@ -58,9 +58,10 @@
       align-items: center;
     }
     .balance {
-      font-size: 28px;
+      font-size: 26px;
       font-weight: 800;
       color: #00e676;
+      word-break: break-all;
     }
     .dev-badge {
       background: rgba(255, 64, 129, 0.15);
@@ -358,17 +359,17 @@
   <div class="dev-panel" id="devPanel">
     <div class="dev-title">🛠 Панель разработчика (отдельный сейв для вашего ID)</div>
     <div class="dev-btns">
-      <button class="btn btn-purple" onclick="devAddMoney()">+100 000 ₽</button>
-      <button class="btn btn-dark" onclick="devReset()">Сброс на 500 ₽</button>
-      <button class="btn btn-red" onclick="triggerRaid()">Тест облавы</button>
+      <button type="button" class="btn btn-purple" onclick="devAddMoney()">+1 млрд ₽</button>
+      <button type="button" class="btn btn-dark" onclick="devReset()">Сброс на 500 ₽</button>
+      <button type="button" class="btn btn-red" onclick="triggerRaid()">Тест облавы</button>
     </div>
   </div>
 
   <div class="tabs">
-    <button class="tab-btn active" onclick="switchTab('farm', this)">🖥 Ферма</button>
-    <button class="tab-btn" onclick="switchTab('shop', this)">🛒 Магазин</button>
-    <button class="tab-btn" onclick="switchTab('used', this)">🏚 Б/У Рынок</button>
-    <button class="tab-btn" onclick="switchTab('upgrades', this)">⚡ Щиток</button>
+    <button type="button" class="tab-btn active" onclick="switchTab('farm', this)">🖥 Ферма</button>
+    <button type="button" class="tab-btn" onclick="switchTab('shop', this)">🛒 Магазин</button>
+    <button type="button" class="tab-btn" onclick="switchTab('used', this)">🏚 Б/У Рынок</button>
+    <button type="button" class="tab-btn" onclick="switchTab('upgrades', this)">⚡ Щиток</button>
   </div>
 
   <div id="tabContent"></div>
@@ -387,8 +388,8 @@
       <div style="font-size:14px; font-weight:700; color:#00e676;" id="ocChanceLabel">Шанс успеха: 25%</div>
       <div class="bet-grid" id="ocBetGrid"></div>
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px;">
-        <button class="btn btn-dark" id="ocCloseBtn" onclick="closeOcModal()">Закрыть</button>
-        <button class="btn btn-purple" id="ocSpinBtn" onclick="spinWheel()">Крутить</button>
+        <button type="button" class="btn btn-dark" id="ocCloseBtn" onclick="closeOcModal()">Закрыть</button>
+        <button type="button" class="btn btn-purple" id="ocSpinBtn" onclick="spinWheel()">Крутить</button>
       </div>
     </div>
   </div>
@@ -405,8 +406,8 @@
         Сумма откупа: <strong style="color:#ffab00;" id="raidFineDisplay">5 000 ₽</strong>
       </div>
       <div style="display:grid; grid-template-columns:1fr; gap:8px;">
-        <button class="btn btn-orange" id="payFineBtn" onclick="payRaidFine()">Откупиться</button>
-        <button class="btn btn-red" onclick="confiscateCards()">Не платить (конфискация 50% карт)</button>
+        <button type="button" class="btn btn-orange" id="payFineBtn" onclick="payRaidFine()">Откупиться</button>
+        <button type="button" class="btn btn-red" onclick="confiscateCards()">Не платить (конфискация 50% карт)</button>
       </div>
     </div>
   </div>
@@ -581,7 +582,7 @@
     const SAVE_KEY = `mining_tycoon_v3_${userId}`;
 
     let state = {
-      balance: isDev ? 999999999 : 500,
+      balance: isDev ? 1000000000 : 500,
       cards: [],
       powerLevel: 0,
       coolLevel: 0,
@@ -605,7 +606,6 @@
           if (typeof state.rigLevel !== 'number') state.rigLevel = 0;
           state.cards.forEach(c => {
             c.name = migrateOldNames(c.name);
-            // Защита от старых сейвов, где могло не быть basePrice
             if (!c.basePrice || isNaN(c.basePrice)) {
               const found = NEW_GPUS.find(g => g.name === c.name) || USED_GPUS.find(g => g.name === c.name);
               c.basePrice = found ? found.price : 1200;
@@ -722,7 +722,7 @@
               <div style="font-size:36px;">🔌</div>
               <div class="empty-title">Ферма пока пустая</div>
               <div class="empty-sub">У тебя есть стартовые 500 ₽ — хватит на первую б/у карту с барахолки!</div>
-              <button class="btn btn-orange btn-full" onclick="switchTab('used', document.querySelectorAll('.tab-btn')[2])">Перейти на Б/У Рынок</button>
+              <button type="button" class="btn btn-orange btn-full" onclick="switchTab('used', document.querySelectorAll('.tab-btn')[2])">Перейти на Б/У Рынок</button>
             </div>
           `;
           return;
@@ -1119,7 +1119,8 @@
     }
 
     function devAddMoney() {
-      state.balance += 100000;
+      state.balance += 1000000000;
+      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('medium');
       saveGame();
       updateHeader();
       renderTab();
