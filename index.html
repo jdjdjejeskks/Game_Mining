@@ -536,7 +536,6 @@
       { id: 'u_ntx3080', name: 'NTX 3080 (без пломб)', price: 4800, income: 115, power: 320, breakChance: 0.04 }
     ];
 
-    // Бесконечная прокачка проводки (расчет по уровню level >= 0)
     function getPowerTierInfo(level) {
       const names = [
         'Старая проводка',
@@ -554,7 +553,6 @@
       return { name: `${baseName} (Ур. ${level + 1})`, max, cost };
     }
 
-    // Бесконечная прокачка охлаждения (расчет по уровню level >= 0)
     function getCoolTierInfo(level) {
       const names = [
         'Открытая форточка',
@@ -607,6 +605,11 @@
           if (typeof state.rigLevel !== 'number') state.rigLevel = 0;
           state.cards.forEach(c => {
             c.name = migrateOldNames(c.name);
+            // Защита от старых сейвов, где могло не быть basePrice
+            if (!c.basePrice || isNaN(c.basePrice)) {
+              const found = NEW_GPUS.find(g => g.name === c.name) || USED_GPUS.find(g => g.name === c.name);
+              c.basePrice = found ? found.price : 1200;
+            }
           });
         } catch (e) {}
       }
@@ -621,7 +624,9 @@
     }
 
     function formatNum(n) {
-      return Math.floor(n).toLocaleString('ru-RU');
+      const val = Number(n);
+      if (!isFinite(val) || isNaN(val)) return '0';
+      return Math.floor(val).toLocaleString('ru-RU');
     }
 
     let currentTab = 'farm';
@@ -638,8 +643,8 @@
       let aliveCount = 0;
       state.cards.forEach(c => {
         if (!c.dead) {
-          baseIncome += c.income;
-          power += c.power;
+          baseIncome += Number(c.income) || 0;
+          power += Number(c.power) || 0;
           aliveCount++;
         }
       });
@@ -679,13 +684,12 @@
       }
     }
 
-    // Расчет ставок разгона и падения шанса каждые +5 уровней
     function getCardOcTiers(card) {
-      const ocLevel = card.ocLevel || 0;
+      const safeBasePrice = Number(card?.basePrice) || 1200;
+      const ocLevel = Number(card?.ocLevel) || 0;
       const levelMult = Math.pow(1.3, ocLevel);
-      const baseUnit = Math.max(100, Math.round((card.basePrice * 0.08 * levelMult) / 50) * 50);
+      const baseUnit = Math.max(100, Math.round((safeBasePrice * 0.08 * levelMult) / 50) * 50);
 
-      // Каждые полные +5 уровней (+5, +10, +15, +20...) отнимают 12% от базового шанса
       const tierStep = Math.floor(ocLevel / 5);
       const chancePenalty = tierStep * 12;
 
@@ -697,7 +701,6 @@
       ];
 
       return rawTiers.map((t, idx) => {
-        // Минимальный порог шанса не падает ниже 3%..10%, чтобы всегда оставался шанс выбить следующий уровень
         const minFloor = 3 + idx * 2;
         const actualChance = Math.max(minFloor, t.baseChance - chancePenalty);
         return {
@@ -726,8 +729,9 @@
         }
 
         state.cards.forEach((card, index) => {
-          const sellPrice = Math.floor(card.basePrice * (card.dead ? 0.15 : 0.5));
-          const ocLevel = card.ocLevel || 0;
+          const safeBase = Number(card.basePrice) || 1200;
+          const sellPrice = Math.floor(safeBase * (card.dead ? 0.15 : 0.5));
+          const ocLevel = Number(card.ocLevel) || 0;
           const title = ocLevel > 0 ? `${card.name} | +${ocLevel}` : card.name;
           const minSpinCost = card.isUsed ? 0 : getCardOcTiers(card)[0].cost;
 
@@ -749,12 +753,12 @@
             </div>
             <div class="card-actions">
               ${card.dead
-                ? `<button class="btn btn-orange" onclick="repairCard(${index})">🔥 Прогреть (${formatNum(Math.floor(card.basePrice * 0.35))} ₽)</button>`
+                ? `<button type="button" class="btn btn-orange" onclick="repairCard(${index})">🔥 Прогреть (${formatNum(Math.floor(safeBase * 0.35))} ₽)</button>`
                 : (card.isUsed
-                    ? `<button class="btn btn-dark" disabled>Разгон недоступен (Б/У)</button>`
-                    : `<button class="btn btn-purple" onclick="openOcModal(${index})">🎡 Разгон (от ${formatNum(minSpinCost)} ₽)</button>`)
+                    ? `<button type="button" class="btn btn-dark" disabled>Разгон недоступен (Б/У)</button>`
+                    : `<button type="button" class="btn btn-purple" onclick="openOcModal(${index})">🎡 Разгон (от ${formatNum(minSpinCost)} ₽)</button>`)
               }
-              <button class="btn btn-dark" onclick="sellCard(${index})">Продать (${formatNum(sellPrice)} ₽)</button>
+              <button type="button" class="btn btn-dark" onclick="sellCard(${index})">Продать (${formatNum(sellPrice)} ₽)</button>
             </div>
           `;
           container.appendChild(div);
@@ -775,7 +779,7 @@
               <span>💰 +${formatNum(gpu.income)} ₽/сек</span>
               <span>⚡ ${gpu.power} Вт</span>
             </div>
-            <button class="btn btn-green btn-full" ${state.balance < gpu.price ? 'disabled' : ''} onclick="buyNewGpu('${gpu.id}')">
+            <button type="button" class="btn btn-green btn-full" ${state.balance < gpu.price ? 'disabled' : ''} onclick="buyNewGpu('${gpu.id}')">
               Купить за ${formatNum(gpu.price)} ₽
             </button>
           `;
@@ -797,7 +801,7 @@
               <span>⚡ ${gpu.power} Вт</span>
               <span>💀 Риск отвала: ${(gpu.breakChance * 100).toFixed(1)}%</span>
             </div>
-            <button class="btn btn-orange btn-full" ${state.balance < gpu.price ? 'disabled' : ''} onclick="buyUsedGpu('${gpu.id}')">
+            <button type="button" class="btn btn-orange btn-full" ${state.balance < gpu.price ? 'disabled' : ''} onclick="buyUsedGpu('${gpu.id}')">
               Забрать с рук за ${formatNum(gpu.price)} ₽
             </button>
           `;
@@ -821,7 +825,7 @@
               <span class="badge new">ЛИМИТ ${formatNum(curP.max)} Вт</span>
             </div>
             <div class="card-specs"><span>Следующий уровень: до ${formatNum(nextP.max)} Вт</span></div>
-            <button class="btn btn-green btn-full" ${state.balance < curP.cost ? 'disabled' : ''} onclick="upgradePower()">
+            <button type="button" class="btn btn-green btn-full" ${state.balance < curP.cost ? 'disabled' : ''} onclick="upgradePower()">
               Прокачать проводку (${formatNum(curP.cost)} ₽)
             </button>
           </div>
@@ -832,7 +836,7 @@
               <span class="badge new">ОТВОД ${formatNum(curC.max)} Вт</span>
             </div>
             <div class="card-specs"><span>Следующий уровень: до ${formatNum(nextC.max)} Вт</span></div>
-            <button class="btn btn-green btn-full" ${state.balance < curC.cost ? 'disabled' : ''} onclick="upgradeCool()">
+            <button type="button" class="btn btn-green btn-full" ${state.balance < curC.cost ? 'disabled' : ''} onclick="upgradeCool()">
               Прокачать охлаждение (${formatNum(curC.cost)} ₽)
             </button>
           </div>
@@ -845,8 +849,8 @@
             </div>
             <div class="card-specs"><span>Ускоряет хешрейт всех карт в ферме на +${Math.round((curR.mult - 1) * 100)}%</span></div>
             ${nextR
-              ? `<button class="btn btn-purple btn-full" ${state.balance < nextR.cost ? 'disabled' : ''} onclick="upgradeRig()">Перейти на «${nextR.name}» (${formatNum(nextR.cost)} ₽)</button>`
-              : `<button class="btn btn-dark btn-full" disabled>Топовая сборка Ройзен установлена</button>`}
+              ? `<button type="button" class="btn btn-purple btn-full" ${state.balance < nextR.cost ? 'disabled' : ''} onclick="upgradeRig()">Перейти на «${nextR.name}» (${formatNum(nextR.cost)} ₽)</button>`
+              : `<button type="button" class="btn btn-dark btn-full" disabled>Топовая сборка Ройзен установлена</button>`}
           </div>
         `;
       }
@@ -894,7 +898,8 @@
     function sellCard(idx) {
       const card = state.cards[idx];
       if (!card) return;
-      const sellPrice = Math.floor(card.basePrice * (card.dead ? 0.15 : 0.5));
+      const safeBase = Number(card.basePrice) || 1200;
+      const sellPrice = Math.floor(safeBase * (card.dead ? 0.15 : 0.5));
       state.balance += sellPrice;
       state.cards.splice(idx, 1);
       saveGame();
@@ -905,7 +910,8 @@
     function repairCard(idx) {
       const card = state.cards[idx];
       if (!card || !card.dead) return;
-      const cost = Math.floor(card.basePrice * 0.35);
+      const safeBase = Number(card.basePrice) || 1200;
+      const cost = Math.floor(safeBase * 0.35);
       if (state.balance < cost) return;
       state.balance -= cost;
       if (Math.random() < 0.7) {
@@ -968,10 +974,10 @@
 
       const tiers = getCardOcTiers(card);
       const currentTier = tiers[ocTierIndex] || tiers[0];
-      const ocLevel = card.ocLevel || 0;
+      const ocLevel = Number(card.ocLevel) || 0;
 
       document.getElementById('ocCardName').textContent = `Разгон: ${card.name} | +${ocLevel}`;
-      document.getElementById('ocSubtitle').textContent = currentTier.penalty > 0
+      document.getElementById('ocPenaltyNote').textContent = currentTier.penalty > 0
         ? `Штраф за высокий разгон (+${ocLevel}): -${currentTier.penalty}% к шансу`
         : 'Каждые +5 уровней разгона снижают шанс успеха на 12%';
 
@@ -983,13 +989,18 @@
 
       const betGrid = document.getElementById('ocBetGrid');
       betGrid.innerHTML = tiers.map((t, idx) => `
-        <button class="bet-btn ${idx === ocTierIndex ? 'active' : ''}" onclick="selectTier(${idx})">
+        <button type="button" class="bet-btn ${idx === ocTierIndex ? 'active' : ''}" onclick="selectTier(${idx})">
           ${formatNum(t.cost)} ₽ • ${t.chance}%
         </button>
       `).join('');
     }
 
     function openOcModal(idx) {
+      const card = state.cards[idx];
+      if (!card) return;
+      isSpinning = false;
+      document.getElementById('ocSpinBtn').disabled = false;
+      document.getElementById('ocCloseBtn').disabled = false;
       ocCardIdx = idx;
       ocTierIndex = 0;
       renderOcModalContent();
@@ -1049,7 +1060,7 @@
         const updatedCard = state.cards[ocCardIdx];
         if (updatedCard) {
           if (win) {
-            updatedCard.ocLevel = (updatedCard.ocLevel || 0) + 1;
+            updatedCard.ocLevel = (Number(updatedCard.ocLevel) || 0) + 1;
             updatedCard.income = Math.round(updatedCard.income * 1.25);
             updatedCard.power = Math.round(updatedCard.power * 1.18);
             if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
