@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Mining Tycoon: Отвал Edition</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
       --bg: #0b0e14;
@@ -75,7 +76,7 @@
       padding: 8px 10px;
       font-size: 12px;
     }
-    .stat-label { color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; }
+    .stat-label { color: var(--muted); margin-bottom: 4px; display: flex; justify-content: space-between; gap: 4px; }
     .bar-bg {
       width: 100%;
       height: 6px;
@@ -341,7 +342,7 @@
   </div>
 
   <div class="dev-box" id="devPanel">
-    <div style="font-size:12px;font-weight:700;color:#d8b4fe;margin-bottom:8px;">🛠 Панель разработчика (привязка по Telegram ID)</div>
+    <div style="font-size:12px;font-weight:700;color:#d8b4fe;margin-bottom:8px;">🛠 Панель разработчика (отдельный сейв для вашего ID)</div>
     <div class="btn-row">
       <button class="btn btn-purple" onclick="devAddMoney()">+100 000 ₽</button>
       <button class="btn btn-ghost" onclick="devReset()">Сброс на 500 ₽</button>
@@ -430,12 +431,23 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      if (tg.setHeaderColor) tg.setHeaderColor('#0b0e14');
+      if (tg.setBackgroundColor) tg.setBackgroundColor('#0b0e14');
+    }
+
     // ==========================================
     // 1. НАСТРОЙКА РАЗРАБОТЧИКА ПО TELEGRAM ID
     // ==========================================
     const DEV_TELEGRAM_IDS = [6296129747];
 
     function getTelegramUserId() {
+      if (tg?.initDataUnsafe?.user?.id) {
+        return Number(tg.initDataUnsafe.user.id);
+      }
       try {
         const raw = window.location.hash.slice(1) || window.location.search.slice(1);
         const params = new URLSearchParams(raw);
@@ -484,16 +496,16 @@
     ];
 
     // ==========================================
-    // 3. СОСТОЯНИЕ ИГРЫ И СОХРАНЕНИЕ
+    // 3. СОСТОЯНИЕ ИГРЫ С РАЗДЕЛЬНЫМ СЕЙВОМ ПО ID
     // ==========================================
-    const SAVE_KEY = 'mining_tycoon_save_v1';
+    const SAVE_KEY = 'mining_tycoon_v2_' + (currentUserId || 'guest');
 
     function defaultState() {
       return {
         money: isDev ? 999999999 : 500,
-        owned: [], // { uid, baseId, name, isUsed, income, power, ocLevel, dead, failChance, price }
-        powerLevel: 1, // +450 Вт за уровень (старт 600 Вт)
-        coolLevel: 1,  // +450 Вт за уровень (старт 500 Вт)
+        owned: [],
+        powerLevel: 1,
+        coolLevel: 1,
         raidCount: 0,
         raidSuspicion: 0
       };
@@ -780,7 +792,6 @@
         return;
       }
       state.money -= cost;
-      // 80% шанс успешного прогрева утюгом, 20% что карта окончательно сдохла
       if (Math.random() < 0.8) {
         c.dead = false;
         showToast(`🔥 Чип прогрет! ${c.name} снова в строю`);
@@ -824,7 +835,7 @@
     }
 
     // ==========================================
-    // 7. КОЛЕСО РАЗГОНА (ТОЛЬКО ДЛЯ НОВЫХ КАРТ)
+    // 7. КОЛЕСО РАЗГОНА
     // ==========================================
     let selectedCardIdx = null;
     let currentBet = 100;
@@ -832,7 +843,6 @@
     let isSpinning = false;
 
     function getWinChance(bet, ocLevel) {
-      // От 100 ₽ (25%) до 5000+ ₽ (до 85%), чуть сложнее с каждым уровнем +1, +2...
       const base = 18 + Math.sqrt(bet) * 0.95;
       const penalty = ocLevel * 4;
       return Math.max(10, Math.min(88, Math.round(base - penalty)));
@@ -845,11 +855,9 @@
       ctx.clearRect(0, 0, 220, 220);
 
       const winRad = (chancePct / 100) * Math.PI * 2;
-      // Сектор победы начинается сверху (-PI/2) с учётом поворота wheelAngle
       const startWin = -Math.PI / 2 + wheelAngle;
       const endWin = startWin + winRad;
 
-      // Красный сектор (неудача)
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, r, endWin, startWin + Math.PI * 2);
@@ -857,7 +865,6 @@
       ctx.fillStyle = '#ff3d57';
       ctx.fill();
 
-      // Зелёный сектор (успешный разгон)
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.arc(cx, cy, r, startWin, endWin);
@@ -865,7 +872,6 @@
       ctx.fillStyle = '#00e676';
       ctx.fill();
 
-      // Центральный круг
       ctx.beginPath();
       ctx.arc(cx, cy, 24, 0, Math.PI * 2);
       ctx.fillStyle = '#151a24';
@@ -927,16 +933,13 @@
       const chance = getWinChance(currentBet, c.ocLevel);
       const isWin = (Math.random() * 100) < chance;
 
-      // Вычисляем финальный угол так, чтобы стрелка сверху (-PI/2) попала ровно в нужный сектор
       const winRad = (chance / 100) * Math.PI * 2;
       let targetOffset;
       if (isWin) {
-        // Внутри [0, winRad] -> стрелка попадает в зелёный сектор
         const margin = Math.min(0.12, winRad * 0.15);
         const inside = margin + Math.random() * Math.max(0.05, winRad - margin * 2);
         targetOffset = (Math.PI * 2) - inside;
       } else {
-        // Внутри [winRad, 2*PI] -> стрелка попадает в красный сектор
         const loseRad = Math.PI * 2 - winRad;
         const margin = Math.min(0.12, loseRad * 0.15);
         const inside = winRad + margin + Math.random() * Math.max(0.05, loseRad - margin * 2);
@@ -1009,7 +1012,6 @@
     }
 
     function acceptPenalty() {
-      // Если денег на откуп нет — органы забирают 50% текущего баланса и отключают 1 случайную карту (отвал/конфискация)
       state.money = Math.floor(state.money * 0.5);
       state.raidCount += 1;
       state.raidSuspicion = 0;
@@ -1058,10 +1060,8 @@
         state.money += totalIncome;
       }
 
-      // Проверка риска отвала у б/у карт (раз в несколько секунд)
       for (const c of state.owned) {
         if (c.isUsed && !c.dead) {
-          // Сделаем шанс плавным на каждый тик
           if (Math.random() < (c.failChance / 18)) {
             c.dead = true;
             showToast(`💀 ОТВАЛ ЧИПА: ${c.name} вышла из строя!`);
@@ -1069,7 +1069,6 @@
         }
       }
 
-      // Проверка перегрузки сети и жалобы соседей
       const risk = getOverloadRisk();
       if (risk > 0 && state.owned.some(c => !c.dead)) {
         state.raidSuspicion += risk * 0.12;
