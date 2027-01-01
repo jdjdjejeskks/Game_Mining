@@ -91,11 +91,12 @@
     .stat-top {
       display: flex;
       justify-content: space-between;
-      font-size: 12px;
+      font-size: 11px;
       margin-bottom: 6px;
+      gap: 4px;
     }
     .stat-label { color: #8b9bb4; }
-    .stat-val { font-weight: 700; }
+    .stat-val { font-weight: 700; text-align: right; }
     .bar-bg {
       height: 6px;
       background: #1f2838;
@@ -378,7 +379,7 @@
   <div class="modal-overlay" id="ocModal">
     <div class="modal">
       <h3 id="ocCardName">Разгон карты</h3>
-      <p style="font-size:12px; color:#8b9bb4; margin-top:4px;" id="ocSubtitle">Цена попытки зависит от стоимости карты и уровня разгона</p>
+      <p style="font-size:12px; color:#8b9bb4; margin-top:4px;" id="ocPenaltyNote">Каждые +5 уровней разгона снижают базовый шанс успеха</p>
       <div class="wheel-wrap">
         <div class="wheel-pointer"></div>
         <div class="wheel" id="ocWheel"></div>
@@ -535,21 +536,41 @@
       { id: 'u_ntx3080', name: 'NTX 3080 (без пломб)', price: 4800, income: 115, power: 320, breakChance: 0.04 }
     ];
 
-    const POWER_UPGRADES = [
-      { name: 'Старая проводка (600 Вт)', max: 600, cost: 0 },
-      { name: 'Медный кабель + автомат (1 500 Вт)', max: 1500, cost: 800 },
-      { name: 'Отдельная линия от щитка (3 500 Вт)', max: 3500, cost: 3500 },
-      { name: 'Трёхфазный ввод 380В (9 600 Вт)', max: 9600, cost: 14000 },
-      { name: 'Своя подстанция (25 000 Вт)', max: 25000, cost: 55000 }
-    ];
+    // Бесконечная прокачка проводки (расчет по уровню level >= 0)
+    function getPowerTierInfo(level) {
+      const names = [
+        'Старая проводка',
+        'Медный кабель + автомат',
+        'Отдельная линия от щитка',
+        'Трёхфазный ввод 380В',
+        'Своя подстанция',
+        'Высоковольтная ЛЭП',
+        'Промышленный трансформатор',
+        'Собственный энергоблок'
+      ];
+      const baseName = level < names.length ? names[level] : `Энергоблок Поколения ${level - names.length + 2}`;
+      const max = Math.round(600 * Math.pow(1.85, level));
+      const cost = Math.round(800 * Math.pow(2.15, level));
+      return { name: `${baseName} (Ур. ${level + 1})`, max, cost };
+    }
 
-    const COOL_UPGRADES = [
-      { name: 'Открытая форточка (500 Вт)', max: 500, cost: 0 },
-      { name: 'Напольный вентилятор (1 400 Вт)', max: 1400, cost: 700 },
-      { name: 'Канальная вытяжка в окно (3 200 Вт)', max: 3200, cost: 3200 },
-      { name: 'Промышленный сплит-кондиционер (8 600 Вт)', max: 8600, cost: 13000 },
-      { name: 'Иммерсионная ванна (24 000 Вт)', max: 24000, cost: 50000 }
-    ];
+    // Бесконечная прокачка охлаждения (расчет по уровню level >= 0)
+    function getCoolTierInfo(level) {
+      const names = [
+        'Открытая форточка',
+        'Напольный вентилятор',
+        'Канальная вытяжка в окно',
+        'Промышленный сплит-кондиционер',
+        'Иммерсионная ванна',
+        'Чиллер-система',
+        'Криогенный контур',
+        'Жидкий азот (промышленный)'
+      ];
+      const baseName = level < names.length ? names[level] : `Крио-контур Поколения ${level - names.length + 2}`;
+      const max = Math.round(500 * Math.pow(1.85, level));
+      const cost = Math.round(700 * Math.pow(2.15, level));
+      return { name: `${baseName} (Ур. ${level + 1})`, max, cost };
+    }
 
     const RIG_UPGRADES = [
       { name: 'Офисный Celeron + старая плата', mult: 1.0, cost: 0 },
@@ -624,8 +645,8 @@
       });
       const rigMult = RIG_UPGRADES[state.rigLevel]?.mult || 1.0;
       const income = Math.round(baseIncome * rigMult);
-      const maxPower = POWER_UPGRADES[state.powerLevel].max;
-      const maxCool = COOL_UPGRADES[state.coolLevel].max;
+      const maxPower = getPowerTierInfo(state.powerLevel).max;
+      const maxCool = getCoolTierInfo(state.coolLevel).max;
       return { income, power, maxPower, maxCool, aliveCount, rigMult };
     }
 
@@ -634,13 +655,13 @@
       document.getElementById('balanceDisplay').textContent = `${formatNum(state.balance)} ₽`;
       document.getElementById('incomeDisplay').textContent = `Доход: +${formatNum(income)} ₽/сек • Карт: ${aliveCount}`;
 
-      document.getElementById('powerText').textContent = `${power} / ${maxPower} Вт`;
+      document.getElementById('powerText').textContent = `${formatNum(power)} / ${formatNum(maxPower)} Вт`;
       const pPct = Math.min(100, (power / maxPower) * 100);
       const pBar = document.getElementById('powerBar');
       pBar.style.width = pPct + '%';
       pBar.classList.toggle('danger', power > maxPower);
 
-      document.getElementById('coolText').textContent = `${power} / ${maxCool} Вт`;
+      document.getElementById('coolText').textContent = `${formatNum(power)} / ${formatNum(maxCool)} Вт`;
       const cPct = Math.min(100, (power / maxCool) * 100);
       const cBar = document.getElementById('coolBar');
       cBar.style.width = cPct + '%';
@@ -658,19 +679,33 @@
       }
     }
 
-    // Расчет индивидуальных ставок разгона для конкретной карты и её уровня +N
+    // Расчет ставок разгона и падения шанса каждые +5 уровней
     function getCardOcTiers(card) {
       const ocLevel = card.ocLevel || 0;
-      // Базовая цена прокрута зависит от стоимости самой видеокарты и растет на 30% за каждый +1 разгона
       const levelMult = Math.pow(1.3, ocLevel);
       const baseUnit = Math.max(100, Math.round((card.basePrice * 0.08 * levelMult) / 50) * 50);
 
-      return [
-        { cost: baseUnit, chance: 25, label: 'Риск (25%)' },
-        { cost: Math.round((baseUnit * 2.5) / 50) * 50, chance: 42, label: 'Средне (42%)' },
-        { cost: Math.round((baseUnit * 5.5) / 50) * 50, chance: 60, label: 'Надёжно (60%)' },
-        { cost: Math.round((baseUnit * 11.0) / 50) * 50, chance: 78, label: 'Макс (78%)' }
+      // Каждые полные +5 уровней (+5, +10, +15, +20...) отнимают 12% от базового шанса
+      const tierStep = Math.floor(ocLevel / 5);
+      const chancePenalty = tierStep * 12;
+
+      const rawTiers = [
+        { cost: baseUnit, baseChance: 25 },
+        { cost: Math.round((baseUnit * 2.5) / 50) * 50, baseChance: 42 },
+        { cost: Math.round((baseUnit * 5.5) / 50) * 50, baseChance: 60 },
+        { cost: Math.round((baseUnit * 11.0) / 50) * 50, baseChance: 78 }
       ];
+
+      return rawTiers.map((t, idx) => {
+        // Минимальный порог шанса не падает ниже 3%..10%, чтобы всегда оставался шанс выбить следующий уровень
+        const minFloor = 3 + idx * 2;
+        const actualChance = Math.max(minFloor, t.baseChance - chancePenalty);
+        return {
+          cost: t.cost,
+          chance: actualChance,
+          penalty: chancePenalty
+        };
+      });
     }
 
     function renderTab() {
@@ -709,7 +744,7 @@
             <div class="card-specs">
               ${card.dead
                 ? '<span>💀 Карта не майнит — нужен прогрев чипа</span>'
-                : `<span>💰 +${formatNum(card.income)} ₽/сек</span><span>⚡ ${card.power} Вт</span>${card.isUsed ? `<span>💀 Риск отвала: ${(card.breakChance * 100).toFixed(1)}%</span>` : ''}`
+                : `<span>💰 +${formatNum(card.income)} ₽/сек</span><span>⚡ ${formatNum(card.power)} Вт</span>${card.isUsed ? `<span>💀 Риск отвала: ${(card.breakChance * 100).toFixed(1)}%</span>` : ''}`
               }
             </div>
             <div class="card-actions">
@@ -771,29 +806,35 @@
       }
 
       if (currentTab === 'upgrades') {
-        const curP = POWER_UPGRADES[state.powerLevel];
-        const nextP = POWER_UPGRADES[state.powerLevel + 1];
-        const curC = COOL_UPGRADES[state.coolLevel];
-        const nextC = COOL_UPGRADES[state.coolLevel + 1];
+        const curP = getPowerTierInfo(state.powerLevel);
+        const nextP = getPowerTierInfo(state.powerLevel + 1);
+        const curC = getCoolTierInfo(state.coolLevel);
+        const nextC = getCoolTierInfo(state.coolLevel + 1);
         const curR = RIG_UPGRADES[state.rigLevel];
         const nextR = RIG_UPGRADES[state.rigLevel + 1];
 
         container.innerHTML = `
-          <div class="section-title">Электросеть и охлаждение</div>
+          <div class="section-title">Бесконечная прокачка сети и охлаждения</div>
           <div class="card">
-            <div class="card-header"><div class="card-title">⚡ ${curP.name}</div></div>
-            <div class="card-specs"><span>Макс. нагрузка: ${curP.max} Вт</span></div>
-            ${nextP
-              ? `<button class="btn btn-green btn-full" ${state.balance < nextP.cost ? 'disabled' : ''} onclick="upgradePower()">Улучшить до «${nextP.name}» (${formatNum(nextP.cost)} ₽)</button>`
-              : `<button class="btn btn-dark btn-full" disabled>Максимальный уровень проводки</button>`}
+            <div class="card-header">
+              <div class="card-title">⚡ ${curP.name}</div>
+              <span class="badge new">ЛИМИТ ${formatNum(curP.max)} Вт</span>
+            </div>
+            <div class="card-specs"><span>Следующий уровень: до ${formatNum(nextP.max)} Вт</span></div>
+            <button class="btn btn-green btn-full" ${state.balance < curP.cost ? 'disabled' : ''} onclick="upgradePower()">
+              Прокачать проводку (${formatNum(curP.cost)} ₽)
+            </button>
           </div>
 
           <div class="card">
-            <div class="card-header"><div class="card-title">❄️ ${curC.name}</div></div>
-            <div class="card-specs"><span>Отвод тепла: до ${curC.max} Вт</span></div>
-            ${nextC
-              ? `<button class="btn btn-green btn-full" ${state.balance < nextC.cost ? 'disabled' : ''} onclick="upgradeCool()">Улучшить до «${nextC.name}» (${formatNum(nextC.cost)} ₽)</button>`
-              : `<button class="btn btn-dark btn-full" disabled>Максимальное охлаждение</button>`}
+            <div class="card-header">
+              <div class="card-title">❄️ ${curC.name}</div>
+              <span class="badge new">ОТВОД ${formatNum(curC.max)} Вт</span>
+            </div>
+            <div class="card-specs"><span>Следующий уровень: до ${formatNum(nextC.max)} Вт</span></div>
+            <button class="btn btn-green btn-full" ${state.balance < curC.cost ? 'disabled' : ''} onclick="upgradeCool()">
+              Прокачать охлаждение (${formatNum(curC.cost)} ₽)
+            </button>
           </div>
 
           <div class="section-title">Процессоры и материнские платы</div>
@@ -882,20 +923,22 @@
     }
 
     function upgradePower() {
-      const next = POWER_UPGRADES[state.powerLevel + 1];
-      if (!next || state.balance < next.cost) return;
-      state.balance -= next.cost;
+      const cur = getPowerTierInfo(state.powerLevel);
+      if (state.balance < cur.cost) return;
+      state.balance -= cur.cost;
       state.powerLevel++;
+      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
       saveGame();
       updateHeader();
       renderTab();
     }
 
     function upgradeCool() {
-      const next = COOL_UPGRADES[state.coolLevel + 1];
-      if (!next || state.balance < next.cost) return;
-      state.balance -= next.cost;
+      const cur = getCoolTierInfo(state.coolLevel);
+      if (state.balance < cur.cost) return;
+      state.balance -= cur.cost;
       state.coolLevel++;
+      if (tg?.HapticFeedback) tg.HapticFeedback.impactOccurred('light');
       saveGame();
       updateHeader();
       renderTab();
@@ -912,7 +955,7 @@
       renderTab();
     }
 
-    // --- Колесо разгона с динамическими ставками под каждую карту ---
+    // --- Колесо разгона ---
     let ocCardIdx = null;
     let ocTierIndex = 0;
     let isSpinning = false;
@@ -925,8 +968,13 @@
 
       const tiers = getCardOcTiers(card);
       const currentTier = tiers[ocTierIndex] || tiers[0];
+      const ocLevel = card.ocLevel || 0;
 
-      document.getElementById('ocCardName').textContent = `Разгон: ${card.name} | +${card.ocLevel || 0}`;
+      document.getElementById('ocCardName').textContent = `Разгон: ${card.name} | +${ocLevel}`;
+      document.getElementById('ocSubtitle').textContent = currentTier.penalty > 0
+        ? `Штраф за высокий разгон (+${ocLevel}): -${currentTier.penalty}% к шансу`
+        : 'Каждые +5 уровней разгона снижают шанс успеха на 12%';
+
       document.getElementById('ocChanceLabel').textContent = `Шанс успеха: ${currentTier.chance}% (ставка ${formatNum(currentTier.cost)} ₽)`;
       document.getElementById('ocSpinBtn').textContent = `Крутить (${formatNum(currentTier.cost)} ₽)`;
 
